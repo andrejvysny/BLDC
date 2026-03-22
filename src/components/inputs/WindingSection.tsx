@@ -204,18 +204,6 @@ export function WindingSection({
         />
       )}
 
-      <SliderInput
-        label="Fill Factor"
-        unit=""
-        value={inputs.fillFactor}
-        min={constraints.fillFactor.min}
-        max={constraints.fillFactor.max}
-        step={constraints.fillFactor.step}
-        onChange={(value) =>
-          dispatch({ type: "SET_FIELD", field: "fillFactor", value })
-        }
-      />
-
       <SelectInput
         label="Winding Layers"
         value={String(inputs.windingLayers)}

@@ -16,7 +16,6 @@ export const DEFAULT_INPUTS: MotorInputs = {
   wireGauge: "AWG24",
   wireOverrideEnabled: false,
   wireDiameterOverride: 0.5,
-  fillFactor: 0.42,
   windingLayers: 1,
   windingTermination: "wye",
   steelGrade: "M19_035",

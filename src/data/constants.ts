@@ -13,3 +13,4 @@ export const B_ROTOR_YOKE_MAX = 1.2; // T
 export const MU_IRON_APPROX = 3000; // approximate relative permeability
 export const ALUMINUM_DENSITY = 2700; // kg/m³
 export const NDFEB_DENSITY = 7500; // kg/m³
+export const MAX_PRACTICAL_FILL = 0.78; // max feasible copper fill factor

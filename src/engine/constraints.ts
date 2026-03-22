@@ -41,7 +41,8 @@ export function computeConstraints(inputs: MotorInputs): InputConstraints {
   const slotOpeningMax = Math.max(0.5, slotPitchEst * 0.8);
   const statorCenterBoreODMax = Math.max(
     2,
-    motorOD - 2 * (bellThickness + magnetThickness + airGap + gapForSlotless + 2),
+    motorOD -
+      2 * (bellThickness + magnetThickness + airGap + gapForSlotless + 2),
   );
 
   // Geometry override maxes
@@ -58,7 +59,6 @@ export function computeConstraints(inputs: MotorInputs): InputConstraints {
     airGap: { min: 0.2, max: Math.max(0.2, airGapMax), step: 0.05 },
     stackLength: { min: 2, max: 50, step: 0.5 },
     bellThickness: { min: 0.5, max: 3.0, step: 0.1 },
-    fillFactor: { min: 0.2, max: 0.78, step: 0.01 },
     slotOpeningWidth: {
       min: 0.5,
       max: Math.max(0.5, slotOpeningMax),

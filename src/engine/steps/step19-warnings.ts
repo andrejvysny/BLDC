@@ -6,12 +6,12 @@
 import type { WarningEntry } from "@/types";
 import { MAGNET_GRADES } from "@/data";
 import type { MagnetGradeKey } from "@/types";
+import { MAX_PRACTICAL_FILL } from "@/data/constants";
 
 export function generateWarnings(params: {
   B_tooth_T: number;
   B_yoke_T: number;
   fillFactorRequired: number;
-  fillFactor: number;
   demagMargin_pct: number;
   operatingTemp: number;
   magnetGrade: MagnetGradeKey;
@@ -27,7 +27,6 @@ export function generateWarnings(params: {
     B_tooth_T,
     B_yoke_T,
     fillFactorRequired,
-    fillFactor,
     demagMargin_pct,
     operatingTemp,
     magnetGrade,
@@ -56,10 +55,15 @@ export function generateWarnings(params: {
   }
 
   // 3. Fill factor feasibility
-  if (fillFactorRequired > fillFactor) {
+  if (fillFactorRequired > 1.0) {
+    warnings.push({
+      level: "error",
+      message: `Fill factor ${(fillFactorRequired * 100).toFixed(1)}% exceeds 100% \u2014 physically impossible`,
+    });
+  } else if (fillFactorRequired > MAX_PRACTICAL_FILL) {
     warnings.push({
       level: "warning",
-      message: `Required fill factor (${(fillFactorRequired * 100).toFixed(1)}%) exceeds set value (${(fillFactor * 100).toFixed(1)}%)`,
+      message: `Fill factor ${(fillFactorRequired * 100).toFixed(1)}% exceeds practical limit (${(MAX_PRACTICAL_FILL * 100).toFixed(0)}%) \u2014 difficult to wind`,
     });
   }
 

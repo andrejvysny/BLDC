@@ -11,23 +11,27 @@ interface Props {
   toothWidth: number;
   statorBoreOD: number;
   turnsPerTooth: number;
+  wireDiameter: number;
+  windingLayers: 1 | 2;
+  fillFactorRequired: number;
+  slotFillOK: boolean;
+  wireGauge: string;
+  scale: number;
   onHover?: (e: React.MouseEvent, data: TooltipData) => void;
   onLeave?: () => void;
 }
 
-const PHASE_COLORS: Record<"A" | "B" | "C", string> = {
+// Must match StatorTeeth.tsx
+const TOOTH_VISUAL_FACTOR = 0.65;
+
+const COPPER_COLOR = "#e88030";
+const COPPER_OVERFILL = "#cc3333";
+
+const PHASE_ARROW: Record<"A" | "B" | "C", string> = {
   A: COLORS.phaseA,
   B: COLORS.phaseB,
   C: COLORS.phaseC,
 };
-
-// Number of visible wire bands (separated by gaps)
-const WIRE_BAND_COUNT = 4;
-const WIRE_GAP = 1.4; // SVG units gap between bands
-// Winding visual thinning must match StatorTeeth (0.65)
-const TOOTH_VISUAL_FACTOR = 0.65;
-// Winding is wider than the visual tooth body
-const WINDING_OVERHANG = 1.5;
 
 export function WindingCoils({
   radii,
@@ -36,99 +40,137 @@ export function WindingCoils({
   toothWidth,
   statorBoreOD,
   turnsPerTooth,
+  wireDiameter,
+  windingLayers,
+  fillFactorRequired,
+  slotFillOK,
+  wireGauge,
   onHover,
   onLeave,
 }: Props) {
   const slotPitch = (2 * Math.PI) / slotCount;
   const rawBodyHalf = toothWidth / (statorBoreOD / 2) / 2;
-  const visualBodyHalf = rawBodyHalf * TOOTH_VISUAL_FACTOR;
-  // Winding wraps around tooth — slightly wider than visual body
-  const windingHalfAngle = visualBodyHalf * WINDING_OVERHANG;
+  const bodyHalfAngle = rawBodyHalf * TOOTH_VISUAL_FACTOR;
+  const slotGapHalf = slotPitch / 2 - bodyHalfAngle;
+  // Band width driven by computed fillFactorRequired
+  const overlapAngle =
+    slotGapHalf * Math.max(Math.min(fillFactorRequired, 1.0), 0.1);
+  const copperFill = slotFillOK ? COPPER_COLOR : COPPER_OVERFILL;
 
-  // Winding sits from yoke to under the shoe
   const innerR = radii.statorYokeOuter;
   const outerR = radii.toothTip;
 
   return (
     <g>
-      {windingLayout.map((slot, i) => {
-        // Center on TOOTH (not slot gap)
-        const centerAngle = i * slotPitch;
-        const startAngle = centerAngle - windingHalfAngle;
-        const endAngle = centerAngle + windingHalfAngle;
-        const phaseColor = PHASE_COLORS[slot.phase];
+      {/* Slot backgrounds */}
+      {Array.from({ length: slotCount }, (_, g) => {
+        const gapStart = g * slotPitch + bodyHalfAngle;
+        const gapEnd = (g + 1) * slotPitch - bodyHalfAngle;
+        return (
+          <path
+            key={`bg-${g}`}
+            d={createArcPath(innerR, outerR, gapStart, gapEnd)}
+            fill={COLORS.slotEmpty}
+            stroke="#0f172a"
+            strokeWidth={0.15}
+          />
+        );
+      })}
 
-        // Arrow at center of winding — tangential to show winding direction
-        const midR = (innerR + outerR) / 2;
-        const tx = midR * Math.sin(centerAngle);
-        const ty = -midR * Math.cos(centerAngle);
-        // Tangential arrow: CW for "out", CCW for "in"
+      {/* Per-tooth copper band — simple arc over each tooth */}
+      {windingLayout.map((slot, t) => {
+        const toothCenter = t * slotPitch;
+        const bandStart = toothCenter - bodyHalfAngle - overlapAngle;
+        const bandEnd = toothCenter + bodyHalfAngle + overlapAngle;
+
+        const tooltipData: TooltipData = {
+          title: `Tooth ${t + 1} \u2014 Phase ${slot.phase}`,
+          rows: [
+            { label: "Phase", value: slot.phase },
+            {
+              label: "Direction",
+              value: slot.direction === "out" ? "Out \u2299" : "In \u2297",
+            },
+            { label: "Turns/tooth", value: `${turnsPerTooth}` },
+            { label: "Wire", value: wireGauge },
+            {
+              label: "Wire \u00d8",
+              value: `${wireDiameter.toFixed(3)} mm`,
+            },
+            { label: "Layers", value: `${windingLayers}` },
+            {
+              label: "Fill required",
+              value: `${(fillFactorRequired * 100).toFixed(1)}%`,
+            },
+            {
+              label: "Fill status",
+              value: slotFillOK ? "OK" : "OVERFILL",
+            },
+          ],
+        };
+
+        return (
+          <path
+            key={`coil-${t}`}
+            d={createArcPath(innerR, outerR, bandStart, bandEnd)}
+            fill={copperFill}
+            opacity={0.45}
+            stroke="#0f172a"
+            strokeWidth={0.3}
+            style={{ cursor: onHover ? "pointer" : "default" }}
+            onMouseEnter={onHover ? (e) => onHover(e, tooltipData) : undefined}
+            onMouseLeave={onLeave}
+          />
+        );
+      })}
+
+      {/* Direction arrows */}
+      {windingLayout.map((slot, i) => {
+        const centerAngle = i * slotPitch;
+        const arrowR = (innerR + outerR) / 2;
+        const tx = arrowR * Math.sin(centerAngle);
+        const ty = -arrowR * Math.cos(centerAngle);
         const angleDeg =
           (centerAngle * 180) / Math.PI + (slot.direction === "out" ? 90 : -90);
 
-        // Compute wire bands: split radial span into bands with gaps
-        const totalSpan = outerR - innerR;
-        const totalGaps = (WIRE_BAND_COUNT - 1) * WIRE_GAP;
-        const bandHeight = Math.max(
-          (totalSpan - totalGaps) / WIRE_BAND_COUNT,
-          0.5,
-        );
-        const wireBands: { bInner: number; bOuter: number; key: number }[] = [];
-        for (let b = 0; b < WIRE_BAND_COUNT; b++) {
-          const bInner = innerR + b * (bandHeight + WIRE_GAP);
-          const bOuter = bInner + bandHeight;
-          if (bOuter <= outerR + 0.1) {
-            wireBands.push({ bInner, bOuter, key: b });
-          }
-        }
-
         return (
           <g
-            key={i}
-            style={{ cursor: onHover ? "pointer" : "default" }}
-            onMouseEnter={
-              onHover
-                ? (e) =>
-                    onHover(e, {
-                      title: `Tooth ${i + 1} — Phase ${slot.phase}`,
-                      rows: [
-                        { label: "Phase", value: slot.phase },
-                        {
-                          label: "Winding",
-                          value:
-                            slot.direction === "out"
-                              ? "Clockwise"
-                              : "Counter-clockwise",
-                        },
-                        { label: "Turns/tooth", value: `${turnsPerTooth}` },
-                      ],
-                    })
-                : undefined
-            }
-            onMouseLeave={onLeave}
+            key={`arrow-${i}`}
+            transform={`translate(${tx},${ty}) rotate(${angleDeg})`}
           >
-            {/* Wire bands — separate arcs with gaps between them */}
-            {wireBands.map(({ bInner, bOuter, key }) => (
-              <path
-                key={key}
-                d={createArcPath(bInner, bOuter, startAngle, endAngle)}
-                fill={COLORS.copper}
-                opacity={0.55}
-                stroke="#0f172a"
-                strokeWidth={0.2}
-              />
-            ))}
-            {/* Phase-colored tangential winding direction arrow */}
-            <g transform={`translate(${tx},${ty}) rotate(${angleDeg})`}>
-              <path
-                d="M0,-5.5 L3.5,2.5 L0,1 L-3.5,2.5 Z"
-                fill={phaseColor}
-                stroke="#0f172a"
-                strokeWidth={0.4}
-                strokeLinejoin="round"
-              />
-            </g>
+            <path
+              d="M0,-8 L5,3.5 L0,1.5 L-5,3.5 Z"
+              fill={PHASE_ARROW[slot.phase]}
+              stroke="#0f172a"
+              strokeWidth={0.6}
+              strokeLinejoin="round"
+            />
           </g>
+        );
+      })}
+
+      {/* Phase labels */}
+      {windingLayout.map((slot, i) => {
+        const centerAngle = i * slotPitch;
+        const labelR = innerR + 4;
+        const lx = labelR * Math.sin(centerAngle);
+        const ly = -labelR * Math.cos(centerAngle);
+        return (
+          <text
+            key={`lbl-${i}`}
+            x={lx}
+            y={ly}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={PHASE_ARROW[slot.phase]}
+            fontSize={4.5}
+            fontWeight="bold"
+            stroke="#0f172a"
+            strokeWidth={0.4}
+            paintOrder="stroke"
+          >
+            {slot.phase}
+          </text>
         );
       })}
     </g>

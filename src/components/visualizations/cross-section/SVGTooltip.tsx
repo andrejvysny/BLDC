@@ -13,7 +13,6 @@ export interface SVGTooltipState {
 }
 
 const TOOLTIP_W = 200;
-const TOOLTIP_H = 160;
 const PAD = 6;
 
 export function useTooltip() {
@@ -43,8 +42,9 @@ export function useTooltip() {
     let x = cursorX + 12;
     let y = cursorY - 10;
 
+    const tooltipH = 36 + (data.rows.length ?? 0) * 20;
     if (x + TOOLTIP_W > vbW - PAD) x = cursorX - TOOLTIP_W - 12;
-    if (y + TOOLTIP_H > vbH - PAD) y = vbH - TOOLTIP_H - PAD;
+    if (y + tooltipH > vbH - PAD) y = vbH - tooltipH - PAD;
     if (x < PAD) x = PAD;
     if (y < PAD) y = PAD;
 
@@ -66,7 +66,7 @@ export function SVGTooltipOverlay({ tooltip }: { tooltip: SVGTooltipState }) {
       x={tooltip.x}
       y={tooltip.y}
       width={TOOLTIP_W}
-      height={TOOLTIP_H}
+      height={36 + (tooltip.data.rows.length ?? 0) * 20}
     >
       <div
         className="bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 shadow-xl text-xs pointer-events-none"

@@ -21,7 +21,6 @@ export interface MotorInputs {
   wireGauge: AWGKey;
   wireOverrideEnabled: boolean;
   wireDiameterOverride: number;
-  fillFactor: number;
   windingLayers: 1 | 2;
   windingTermination: WindingTermination;
   steelGrade: SteelGradeKey;

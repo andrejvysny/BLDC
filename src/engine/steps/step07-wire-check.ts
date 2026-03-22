@@ -7,6 +7,7 @@
  */
 import type { MotorInputs } from "@/types";
 import { AWG_TABLE } from "@/data";
+import { MAX_PRACTICAL_FILL } from "@/data/constants";
 
 export interface WireCheckResult {
   wireDiameter: number;
@@ -46,14 +47,11 @@ export function checkWireFit(
   }
 
   // Slotted: check copper area vs slot area
-  const effectiveWireArea =
-    slotArea > 0 && turnsPerTooth > 0
-      ? (slotArea * inputs.fillFactor) / (turnsPerTooth * inputs.windingLayers)
-      : wireArea;
   const copperAreaRequired =
     turnsPerTooth * inputs.windingLayers * (Math.PI / 4) * wireDiameter ** 2;
   const fillFactorRequired = slotArea > 0 ? copperAreaRequired / slotArea : 999;
-  const slotFillOK = fillFactorRequired <= inputs.fillFactor;
+  const slotFillOK = fillFactorRequired <= MAX_PRACTICAL_FILL;
+  const effectiveWireArea = wireArea;
   const phaseCurrentCapacityRms_A = effectiveWireArea * inputs.currentDensity;
 
   return {

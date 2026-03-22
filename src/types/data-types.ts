@@ -43,7 +43,6 @@ export interface MotorPreset {
   magnetThickness: number;
   magnetEmbrace: number;
   wireGauge: AWGKey;
-  fillFactor: number;
   windingLayers: 1 | 2;
   steelGrade: SteelGradeKey;
   slotOpeningWidth?: number;

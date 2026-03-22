@@ -13,7 +13,6 @@ export interface InputConstraints {
   airGap: ConstraintRange;
   stackLength: ConstraintRange;
   bellThickness: ConstraintRange;
-  fillFactor: ConstraintRange;
   slotOpeningWidth: ConstraintRange;
   windingThickness: ConstraintRange;
   currentDensity: ConstraintRange;

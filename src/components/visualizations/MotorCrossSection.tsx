@@ -72,6 +72,16 @@ export function MotorCrossSection({ inputs, derived, rotorAngle = 0 }: Props) {
                 toothWidth={derived.toothWidth}
                 statorBoreOD={derived.statorOuterDiameter}
                 turnsPerTooth={derived.turnsPerTooth}
+                wireDiameter={derived.wireDiameter}
+                windingLayers={inputs.windingLayers}
+                fillFactorRequired={derived.fillFactorRequired}
+                slotFillOK={derived.slotFillOK}
+                wireGauge={
+                  inputs.wireOverrideEnabled
+                    ? `${derived.wireDiameter.toFixed(2)}mm`
+                    : inputs.wireGauge
+                }
+                scale={scale}
                 onHover={show}
                 onLeave={hide}
               />

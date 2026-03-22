@@ -188,17 +188,11 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
   });
 
   const fluxPerPole = reluctance.Phi_pole;
-  const Bg =
-    reluctance.A_gap > 0 ? reluctance.Phi_pole / reluctance.A_gap : 0;
+  const Bg = reluctance.A_gap > 0 ? reluctance.Phi_pole / reluctance.A_gap : 0;
   const Bg1 =
     (4 / Math.PI) * Bg * Math.sin((inputs.magnetEmbrace * Math.PI) / 2);
 
-  const turns = computeTurns(
-    inputs,
-    geo.polePairs,
-    fluxPerPole,
-    windingFactor,
-  );
+  const turns = computeTurns(inputs, geo.polePairs, fluxPerPole, windingFactor);
 
   const wire = checkWireFit(inputs, turns.turnsPerTooth, geo.slotArea);
 
@@ -331,7 +325,6 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     B_tooth_T: losses.B_tooth_T,
     B_yoke_T: losses.B_yoke_T,
     fillFactorRequired: wire.fillFactorRequired,
-    fillFactor: inputs.fillFactor,
     demagMargin_pct: demagMargin,
     operatingTemp: inputs.operatingTemp,
     magnetGrade: inputs.magnetGrade,
@@ -448,8 +441,7 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     solverContext: activeTermination.solverContext,
     performanceCurve: activeTermination.performanceCurve,
     windingConnectionModels,
-    windingConnectionModel:
-      windingConnectionModels[inputs.windingTermination],
+    windingConnectionModel: windingConnectionModels[inputs.windingTermination],
     terminationAnalysis,
     metricMeta: buildMetricMeta(),
     warnings,

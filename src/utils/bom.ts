@@ -56,7 +56,7 @@ export function computeBOM(
     quantity: `${fmt(wireLengthM, 1)} m`,
     unit: "",
     weight_g: wireWeight_g,
-    notes: `${derived.turnsPerTooth} turns/tooth × ${derived.coilsPerPhase * 3} coils, fill factor ${fmt(inputs.fillFactor * 100, 0)}%`,
+    notes: `${derived.turnsPerTooth} turns/tooth × ${derived.coilsPerPhase * 3} coils, fill ${fmt(derived.fillFactorRequired * 100, 0)}%`,
   });
 
   // Stator laminations

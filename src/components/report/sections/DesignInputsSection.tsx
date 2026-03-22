@@ -81,7 +81,6 @@ export function DesignInputsSection({ inputs }: Props) {
         : inputs.wireGauge,
       unit: "",
     },
-    { label: "Fill factor", value: fmt(inputs.fillFactor * 100, 0), unit: "%" },
     { label: "Winding layers", value: String(inputs.windingLayers), unit: "" },
   ];
 
