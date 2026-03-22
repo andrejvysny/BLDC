@@ -1,0 +1,117 @@
+/**
+ * Step 19 - Design Warnings & Validation
+ *
+ * Checks physical feasibility and flags issues at error/warning/info levels.
+ */
+import type { WarningEntry } from "@/types";
+import { MAGNET_GRADES } from "@/data";
+import type { MagnetGradeKey } from "@/types";
+
+export function generateWarnings(params: {
+  B_tooth_T: number;
+  B_yoke_T: number;
+  fillFactorRequired: number;
+  fillFactor: number;
+  demagMargin_pct: number;
+  operatingTemp: number;
+  magnetGrade: MagnetGradeKey;
+  kvLlRpmPerV: number;
+  targetKv: number;
+  skinDepth_mm: number;
+  wireDiameter: number;
+  turnsPerTooth: number;
+  gapMeanDiameter: number;
+}): WarningEntry[] {
+  const warnings: WarningEntry[] = [];
+  const {
+    B_tooth_T,
+    B_yoke_T,
+    fillFactorRequired,
+    fillFactor,
+    demagMargin_pct,
+    operatingTemp,
+    magnetGrade,
+    kvLlRpmPerV,
+    targetKv,
+    skinDepth_mm,
+    wireDiameter,
+    turnsPerTooth,
+    gapMeanDiameter,
+  } = params;
+
+  // 1. Tooth saturation
+  if (B_tooth_T > 1.8) {
+    warnings.push({
+      level: "error",
+      message: `Stator tooth approaching saturation (${B_tooth_T.toFixed(2)} T)`,
+    });
+  }
+
+  // 2. Yoke saturation
+  if (B_yoke_T > 1.6) {
+    warnings.push({
+      level: "error",
+      message: `Stator yoke approaching saturation (${B_yoke_T.toFixed(2)} T)`,
+    });
+  }
+
+  // 3. Fill factor feasibility
+  if (fillFactorRequired > fillFactor) {
+    warnings.push({
+      level: "warning",
+      message: `Required fill factor (${(fillFactorRequired * 100).toFixed(1)}%) exceeds set value (${(fillFactor * 100).toFixed(1)}%)`,
+    });
+  }
+
+  // 4. Demagnetization margin
+  if (demagMargin_pct < 15) {
+    warnings.push({
+      level: "warning",
+      message: `Demagnetization margin only ${demagMargin_pct.toFixed(1)}%`,
+    });
+  }
+
+  // 5. Temperature limit
+  const magnetMaxTemp = MAGNET_GRADES[magnetGrade].maxTemp;
+  if (operatingTemp > magnetMaxTemp) {
+    warnings.push({
+      level: "error",
+      message: `Operating temperature (${operatingTemp}\u00B0C) exceeds magnet thermal limit (${magnetMaxTemp}\u00B0C)`,
+    });
+  }
+
+  // 6. Kv deviation
+  if (targetKv > 0 && Math.abs(kvLlRpmPerV - targetKv) / targetKv > 0.05) {
+    const pct = (((kvLlRpmPerV - targetKv) / targetKv) * 100).toFixed(1);
+    warnings.push({
+      level: "warning",
+      message: `Achieved Kv (${kvLlRpmPerV.toFixed(1)}) differs from target by ${pct}%`,
+    });
+  }
+
+  // 7. Skin effect
+  if (skinDepth_mm < wireDiameter / 2) {
+    warnings.push({
+      level: "info",
+      message: `Significant skin effect: depth ${skinDepth_mm.toFixed(2)} mm < wire radius ${(wireDiameter / 2).toFixed(2)} mm`,
+    });
+  }
+
+  // 8. Turns per tooth
+  if (turnsPerTooth < 1) {
+    warnings.push({
+      level: "error",
+      message: `Less than 1 turn per tooth (${turnsPerTooth.toFixed(2)})`,
+    });
+  }
+
+  // 9. Motor too small
+  if (gapMeanDiameter < 5) {
+    warnings.push({
+      level: "error",
+      message: `Motor too small for valid design (gap mean diameter ${gapMeanDiameter.toFixed(1)} mm)`,
+    });
+  }
+
+  return warnings;
+}

@@ -1,0 +1,32 @@
+export const COLORS = {
+  phaseA: "#ef4444",
+  phaseB: "#22c55e",
+  phaseC: "#3b82f6",
+  magnetN: "#dc2626",
+  magnetS: "#2563eb",
+  steel: "#6b7280",
+  aluminum: "#9ca3af",
+  copper: "#f59e0b",
+  bg: "#0f172a",
+  surface: "#1e293b",
+  surfaceElevated: "#334155",
+  border: "#475569",
+  textPrimary: "#f1f5f9",
+  textSecondary: "#94a3b8",
+  textLabel: "#64748b",
+  accentBlue: "#3b82f6",
+  accentGreen: "#22c55e",
+  accentYellow: "#eab308",
+  accentRed: "#ef4444",
+} as const;
+
+export const PRINT_COLORS = {
+  ...COLORS,
+  bg: "#ffffff",
+  surface: "#f8fafc",
+  surfaceElevated: "#f1f5f9",
+  border: "#d1d5db",
+  textPrimary: "#111827",
+  textSecondary: "#4b5563",
+  textLabel: "#6b7280",
+} as const;
