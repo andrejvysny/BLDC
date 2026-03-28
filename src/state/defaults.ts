@@ -29,4 +29,7 @@ export const DEFAULT_INPUTS: MotorInputs = {
   toothWidthOverride: null,
   statorYokeOverride: null,
   rotorYokeOverride: null,
+  magnetArrangement: "conventional",
+  halbachSegmentsPerPole: 4,
+  rotorBackIronMode: "auto",
 };

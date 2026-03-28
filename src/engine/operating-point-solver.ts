@@ -63,7 +63,8 @@ function computeIronLosses(
         electricalFrequency_Hz *
         context.B_tooth_T *
         context.B_tooth_T) *
-    context.massTeeth_kg;
+    context.massTeeth_kg *
+    context.halbachIronLossToothFactor;
 
   const ironLossYoke_W =
     (context.steelLossKh *
@@ -74,7 +75,8 @@ function computeIronLosses(
         electricalFrequency_Hz *
         context.B_yoke_T *
         context.B_yoke_T) *
-    context.massYoke_kg;
+    context.massYoke_kg *
+    context.halbachIronLossYokeFactor;
 
   return {
     ironLossTooth_W,
@@ -128,8 +130,7 @@ function solveBaseSpeedRadPerSec(context: OperatingPointSolverContext): number {
   const a =
     Math.pow(context.phaseInductance_H * i_q, 2) +
     Math.pow(context.lambdaM_WbTurn, 2);
-  const b =
-    2 * context.phaseResistance_Ohm * i_q * context.lambdaM_WbTurn;
+  const b = 2 * context.phaseResistance_Ohm * i_q * context.lambdaM_WbTurn;
   const c =
     Math.pow(context.phaseResistance_Ohm * i_q, 2) -
     Math.pow(context.voltagePhasePeakAvailable_V, 2);
@@ -181,7 +182,7 @@ export function solveOperatingPointAtRPM(
   const boundedRPM = clamp(rpm, 0, noLoadRPM);
   const omegaMechanical_rad_s = (boundedRPM * 2 * Math.PI) / 60;
   const omegaElectrical_rad_s = context.polePairs * omegaMechanical_rad_s;
-  const electricalFrequency_Hz = boundedRPM * context.polePairs / 60;
+  const electricalFrequency_Hz = (boundedRPM * context.polePairs) / 60;
 
   const iqPeakVoltageLimited = computeVoltageLimitedIqPeak(
     context,
@@ -199,10 +200,7 @@ export function solveOperatingPointAtRPM(
   const torque_Nm = Math.max(electromagneticTorque_Nm - mechLossTorque_Nm, 0);
   const powerOut_W = torque_Nm * omegaMechanical_rad_s;
   const copperLoss_W =
-    3 *
-    phaseCurrentRms_A *
-    phaseCurrentRms_A *
-    context.phaseResistance_Ohm;
+    3 * phaseCurrentRms_A * phaseCurrentRms_A * context.phaseResistance_Ohm;
 
   const { ironLossTooth_W, ironLossYoke_W, ironLoss_W } = computeIronLosses(
     context,

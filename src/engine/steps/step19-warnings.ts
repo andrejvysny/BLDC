@@ -3,7 +3,11 @@
  *
  * Checks physical feasibility and flags issues at error/warning/info levels.
  */
-import type { WarningEntry } from "@/types";
+import type {
+  WarningEntry,
+  MagnetArrangement,
+  RotorBackIronMode,
+} from "@/types";
 import { MAGNET_GRADES } from "@/data";
 import type { MagnetGradeKey } from "@/types";
 import { MAX_PRACTICAL_FILL } from "@/data/constants";
@@ -21,6 +25,10 @@ export function generateWarnings(params: {
   wireDiameter: number;
   turnsPerTooth: number;
   gapMeanDiameter: number;
+  magnetArrangement: MagnetArrangement;
+  halbachSegmentsPerPole: number;
+  rotorBackIronMode: RotorBackIronMode;
+  K_halbach: number;
 }): WarningEntry[] {
   const warnings: WarningEntry[] = [];
   const {
@@ -114,6 +122,38 @@ export function generateWarnings(params: {
     warnings.push({
       level: "error",
       message: `Motor too small for valid design (gap mean diameter ${gapMeanDiameter.toFixed(1)} mm)`,
+    });
+  }
+
+  // 10. Halbach demag risk
+  if (params.magnetArrangement === "halbach" && params.demagMargin_pct < 25) {
+    warnings.push({
+      level: "warning",
+      message:
+        "Halbach arrays have higher demagnetization risk. Consider SH/UH grade magnets.",
+    });
+  }
+
+  // 11. Low Halbach segment count
+  if (
+    params.magnetArrangement === "halbach" &&
+    params.halbachSegmentsPerPole <= 2
+  ) {
+    warnings.push({
+      level: "info",
+      message:
+        "2 segments/pole provides minimal Halbach benefit. Consider 4+ for better enhancement.",
+    });
+  }
+
+  // 12. Halbach with full back-iron
+  if (
+    params.magnetArrangement === "halbach" &&
+    params.rotorBackIronMode === "auto"
+  ) {
+    warnings.push({
+      level: "info",
+      message: `Halbach benefit limited with full back-iron (K=${params.K_halbach.toFixed(3)}). Consider reduced or none.`,
     });
   }
 

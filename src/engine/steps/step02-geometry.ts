@@ -60,11 +60,26 @@ export function computeGeometryChain(
       ? (Bg_est *
           inputs.magnetEmbrace *
           Math.PI *
-          Math.max(rotorOD_inner - 2 * inputs.magnetThickness - 2 * magGapEst, 0)) /
+          Math.max(
+            rotorOD_inner - 2 * inputs.magnetThickness - 2 * magGapEst,
+            0,
+          )) /
         (4 * polePairs * B_ROTOR_YOKE_MAX)
       : 2;
-  const rotorBackIronThickness =
-    inputs.rotorYokeOverride ?? Math.max(rotorBackIronAuto, 0.5);
+  let rotorBackIronThickness: number;
+  if (inputs.rotorYokeOverride !== null) {
+    rotorBackIronThickness = inputs.rotorYokeOverride;
+  } else if (inputs.magnetArrangement === "halbach") {
+    if (inputs.rotorBackIronMode === "none") {
+      rotorBackIronThickness = 0.3;
+    } else if (inputs.rotorBackIronMode === "reduced") {
+      rotorBackIronThickness = Math.max(rotorBackIronAuto * 0.5, 0.5);
+    } else {
+      rotorBackIronThickness = Math.max(rotorBackIronAuto, 0.5);
+    }
+  } else {
+    rotorBackIronThickness = Math.max(rotorBackIronAuto, 0.5);
+  }
 
   const rotorBackIronOD = rotorOD_inner;
   const magnetOuterDiameter = Math.max(

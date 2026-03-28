@@ -46,6 +46,14 @@ export function MagneticsSummary({
         meta={derived.metricMeta.fluxPerPole}
       />
       <ResultRow label="Winding Factor" value={fmt(derived.windingFactor, 3)} />
+      {derived.K_halbach !== 1.0 && (
+        <ResultRow
+          label="Halbach Factor"
+          value={fmt(derived.K_halbach, 3)}
+          unit="x"
+          meta={derived.metricMeta.K_halbach}
+        />
+      )}
       <ResultRow
         label="Skin Depth"
         value={fmt(derived.skinDepth_mm, 3)}

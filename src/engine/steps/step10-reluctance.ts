@@ -37,6 +37,7 @@ export function computeReluctanceCircuit(
     rotorBackIronThickness: number;
     statorOuterDiameter: number;
     magnetOuterDiameter: number;
+    K_halbach: number;
   },
 ): ReluctanceResult {
   const lm = partial.magnetThickness / 1000;
@@ -94,7 +95,10 @@ export function computeReluctanceCircuit(
     R_magnet + R_airgap + R_tooth + R_yoke_stator / 2 + R_yoke_rotor / 2;
 
   // Magnet MMF source
-  const F_magnet = lm > 0 ? (partial.Br_temp * lm) / (MU_0 * MU_R_NDFEB) : 0;
+  const F_magnet =
+    lm > 0
+      ? ((partial.Br_temp * lm) / (MU_0 * MU_R_NDFEB)) * partial.K_halbach
+      : 0;
 
   // Flux per pole
   const Phi_pole = R_total > 0 ? F_magnet / R_total : 0;

@@ -29,6 +29,8 @@ export interface SlotPoleEntry {
 }
 
 export type WindingTermination = "wye" | "delta";
+export type MagnetArrangement = "conventional" | "halbach";
+export type RotorBackIronMode = "auto" | "reduced" | "none";
 
 export interface MotorPreset {
   label: string;
@@ -53,6 +55,9 @@ export interface MotorPreset {
   operatingTemp: number;
   topology: "slotted" | "slotless";
   windingTermination?: WindingTermination;
+  magnetArrangement?: MagnetArrangement;
+  halbachSegmentsPerPole?: number;
+  rotorBackIronMode?: RotorBackIronMode;
 }
 
 export type MagnetGradeKey =

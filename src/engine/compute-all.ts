@@ -26,6 +26,7 @@ import { generateWarnings } from "./steps/step19-warnings";
 import { computeWindingLayout } from "./winding-layout";
 import { buildTerminationAnalysis } from "./termination-analysis";
 import { buildWindingConnectionModel } from "./winding-connection-model";
+import { computeHalbachFactors } from "./halbach";
 
 function buildMetricMeta(): Record<string, MetricMetaEntry> {
   return {
@@ -151,32 +152,51 @@ function buildMetricMeta(): Record<string, MetricMetaEntry> {
       confidence: "heuristic",
       basis: "Slot area occupancy without detailed insulation/build packing",
     },
+    K_halbach: {
+      confidence: "heuristic",
+      basis:
+        "Analytical Halbach enhancement with back-iron attenuation: K_eff = (1+1/p)*sinc(π/s)",
+    },
   };
 }
 
 export function computeAll(inputs: MotorInputs): MotorDerived {
-  const { Br_temp, Hci_temp } = resolveMagnetProperties(inputs);
-  const geo = computeGeometryChain(inputs, Br_temp);
+  // Force embrace to 1.0 for Halbach arrays
+  const effectiveInputs =
+    inputs.magnetArrangement === "halbach"
+      ? { ...inputs, magnetEmbrace: 1.0 }
+      : inputs;
+
+  const { Br_temp, Hci_temp } = resolveMagnetProperties(effectiveInputs);
+  const geo = computeGeometryChain(effectiveInputs, Br_temp);
+
+  const halbach = computeHalbachFactors(
+    effectiveInputs.magnetArrangement,
+    effectiveInputs.halbachSegmentsPerPole,
+    geo.polePairs,
+    effectiveInputs.rotorBackIronMode,
+    geo.rotorBackIronThickness,
+  );
 
   const { carterCoefficient, effectiveAirGap } = computeCarterCoefficient(
-    inputs,
+    effectiveInputs,
     {
       slotPitch: geo.slotPitch,
-      airGap: inputs.airGap,
-      slotOpeningWidth: inputs.slotOpeningWidth,
-      magnetThickness: inputs.magnetThickness,
+      airGap: effectiveInputs.airGap,
+      slotOpeningWidth: effectiveInputs.slotOpeningWidth,
+      magnetThickness: effectiveInputs.magnetThickness,
     },
   );
 
-  const { windingFactor, LCM_cogging } = computeWindingFactor(inputs);
+  const { windingFactor, LCM_cogging } = computeWindingFactor(effectiveInputs);
 
-  const reluctance = computeReluctanceCircuit(inputs, {
-    magnetThickness: inputs.magnetThickness,
+  const reluctance = computeReluctanceCircuit(effectiveInputs, {
+    magnetThickness: effectiveInputs.magnetThickness,
     effectiveAirGap,
-    stackLength: inputs.stackLength,
+    stackLength: effectiveInputs.stackLength,
     gapMeanDiameter: geo.gapMeanDiameter,
-    magnetEmbrace: inputs.magnetEmbrace,
-    poleCount: inputs.poleCount,
+    magnetEmbrace: effectiveInputs.magnetEmbrace,
+    poleCount: effectiveInputs.poleCount,
     polePairs: geo.polePairs,
     Br_temp,
     toothWidth: geo.toothWidth,
@@ -185,16 +205,24 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     rotorBackIronThickness: geo.rotorBackIronThickness,
     statorOuterDiameter: geo.statorOuterDiameter,
     magnetOuterDiameter: geo.magnetOuterDiameter,
+    K_halbach: halbach.K_halbach,
   });
 
   const fluxPerPole = reluctance.Phi_pole;
   const Bg = reluctance.A_gap > 0 ? reluctance.Phi_pole / reluctance.A_gap : 0;
   const Bg1 =
-    (4 / Math.PI) * Bg * Math.sin((inputs.magnetEmbrace * Math.PI) / 2);
+    (4 / Math.PI) *
+    Bg *
+    Math.sin((effectiveInputs.magnetEmbrace * Math.PI) / 2);
 
-  const turns = computeTurns(inputs, geo.polePairs, fluxPerPole, windingFactor);
+  const turns = computeTurns(
+    effectiveInputs,
+    geo.polePairs,
+    fluxPerPole,
+    windingFactor,
+  );
 
-  const wire = checkWireFit(inputs, turns.turnsPerTooth, geo.slotArea);
+  const wire = checkWireFit(effectiveInputs, turns.turnsPerTooth, geo.slotArea);
 
   const constants = computeMotorConstants(
     geo.polePairs,
@@ -202,11 +230,11 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     turns.kePhasePeak_VsPerRadMech,
     turns.keLlRms_VsPerRadMech,
     turns.kvLlRpmPerV,
-    inputs.supplyVoltage,
+    effectiveInputs.supplyVoltage,
   );
 
   const rl = computeRL(
-    inputs,
+    effectiveInputs,
     geo.polePairs,
     turns.coilsPerPhase,
     turns.turnsPerPhase,
@@ -227,9 +255,9 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     Br_temp,
   });
 
-  const steel = STEEL_GRADES[inputs.steelGrade];
-  const losses = computeLosses(inputs, {
-    supplyVoltage_V: inputs.supplyVoltage,
+  const steel = STEEL_GRADES[effectiveInputs.steelGrade];
+  const losses = computeLosses(effectiveInputs, {
+    supplyVoltage_V: effectiveInputs.supplyVoltage,
     voltagePhasePeakAvailable_V: constants.voltagePhasePeakAvailable_V,
     lambdaM_WbTurn: constants.lambdaM_WbTurn,
     torqueConstantIqPeak_NmPerA: constants.torqueConstantIqPeak_NmPerA,
@@ -241,27 +269,29 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     slotPitch: geo.slotPitch,
     toothWidth: geo.toothWidth,
     statorYokeThickness: geo.statorYokeThickness,
-    magnetEmbrace: inputs.magnetEmbrace,
+    magnetEmbrace: effectiveInputs.magnetEmbrace,
     gapMeanDiameter: geo.gapMeanDiameter,
-    stackLength: inputs.stackLength,
+    stackLength: effectiveInputs.stackLength,
     stackingFactor: geo.stackingFactor,
-    slotCount: inputs.slotCount,
+    slotCount: effectiveInputs.slotCount,
     slotDepth: geo.slotDepth,
     statorOuterDiameter: geo.statorOuterDiameter,
     steelLossKh: steel.lossFactor_kh,
     steelLossKe: steel.lossFactor_ke,
+    halbachIronLossToothFactor: halbach.ironLossToothFactor,
+    halbachIronLossYokeFactor: halbach.ironLossYokeFactor,
   });
 
   const timeConst = computeTimeConstants({
     phaseInductance_H: rl.phaseInductance_H,
     phaseResistance_Ohm: rl.phaseResistance_Ohm,
     torqueConstantPhaseRms_NmPerA: constants.torqueConstantPhaseRms_NmPerA,
-    motorOD: inputs.motorOD,
+    motorOD: effectiveInputs.motorOD,
     magnetOuterDiameter: geo.magnetOuterDiameter,
     magnetInnerDiameter: geo.magnetInnerDiameter,
-    magnetEmbrace: inputs.magnetEmbrace,
-    stackLength: inputs.stackLength,
-    bellThickness: inputs.bellThickness,
+    magnetEmbrace: effectiveInputs.magnetEmbrace,
+    stackLength: effectiveInputs.stackLength,
+    bellThickness: effectiveInputs.bellThickness,
     rotorBackIronOD: geo.rotorBackIronOD,
   });
 
@@ -269,35 +299,37 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     turnsPerPhase: turns.turnsPerPhase,
     maxIqPeak_A: losses.maxIqPeak_A,
     effectiveAirGap,
-    magnetThickness: inputs.magnetThickness,
+    magnetThickness: effectiveInputs.magnetThickness,
     H_operating: opPoint.H_operating,
     Hci_temp,
+    halbachDemagPenalty: halbach.demagPenalty,
   });
 
-  const { coggingTorque } = computeCoggingTorque(inputs, {
+  const { coggingTorque } = computeCoggingTorque(effectiveInputs, {
     Bg,
-    slotOpeningWidth: inputs.slotOpeningWidth,
+    slotOpeningWidth: effectiveInputs.slotOpeningWidth,
     slotPitch: geo.slotPitch,
     gapMeanDiameter: geo.gapMeanDiameter,
-    stackLength: inputs.stackLength,
-    slotCount: inputs.slotCount,
-    poleCount: inputs.poleCount,
+    stackLength: effectiveInputs.stackLength,
+    slotCount: effectiveInputs.slotCount,
+    poleCount: effectiveInputs.poleCount,
+    halbachCoggingFactor: halbach.coggingFactor,
   });
 
   const windingLayout = computeWindingLayout(
-    inputs.slotCount,
-    inputs.poleCount,
-    inputs.windingLayers,
+    effectiveInputs.slotCount,
+    effectiveInputs.poleCount,
+    effectiveInputs.windingLayers,
   );
 
   const windingConnectionModels = {
-    wye: buildWindingConnectionModel(inputs, windingLayout, "wye"),
-    delta: buildWindingConnectionModel(inputs, windingLayout, "delta"),
+    wye: buildWindingConnectionModel(effectiveInputs, windingLayout, "wye"),
+    delta: buildWindingConnectionModel(effectiveInputs, windingLayout, "delta"),
   };
 
   const terminationAnalysis = buildTerminationAnalysis({
-    activeTermination: inputs.windingTermination,
-    supplyVoltage_V: inputs.supplyVoltage,
+    activeTermination: effectiveInputs.windingTermination,
+    supplyVoltage_V: effectiveInputs.supplyVoltage,
     branchResistance_Ohm: rl.phaseResistance_Ohm,
     branchInductance_H: rl.phaseInductance_H,
     keBranchPeak_VsPerRadMech: constants.kePhasePeak_VsPerRadMech,
@@ -306,17 +338,17 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
   });
   const activeTermination = terminationAnalysis.active;
 
-  const thermal = computeThermal(inputs, {
+  const thermal = computeThermal(effectiveInputs, {
     statorOuterDiameter: geo.statorOuterDiameter,
-    stackLength: inputs.stackLength,
-    motorOD: inputs.motorOD,
+    stackLength: effectiveInputs.stackLength,
+    motorOD: effectiveInputs.motorOD,
     totalLoss_W: activeTermination.totalLoss_W,
-    windingThickness: inputs.windingThickness,
+    windingThickness: effectiveInputs.windingThickness,
   });
 
   const skin = computeSkinDepth({
     operatingFrequency_Hz: activeTermination.operatingPointElectricalHz,
-    operatingTemp: inputs.operatingTemp,
+    operatingTemp: effectiveInputs.operatingTemp,
     wireDiameter: wire.wireDiameter,
   });
 
@@ -326,14 +358,18 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     B_yoke_T: losses.B_yoke_T,
     fillFactorRequired: wire.fillFactorRequired,
     demagMargin_pct: demagMargin,
-    operatingTemp: inputs.operatingTemp,
-    magnetGrade: inputs.magnetGrade,
+    operatingTemp: effectiveInputs.operatingTemp,
+    magnetGrade: effectiveInputs.magnetGrade,
     kvLlRpmPerV: activeKvLlRpmPerV,
-    targetKv: inputs.targetKv,
+    targetKv: effectiveInputs.targetKv,
     skinDepth_mm: skin.skinDepth,
     wireDiameter: wire.wireDiameter,
     turnsPerTooth: turns.turnsPerTooth,
     gapMeanDiameter: geo.gapMeanDiameter,
+    magnetArrangement: effectiveInputs.magnetArrangement,
+    halbachSegmentsPerPole: effectiveInputs.halbachSegmentsPerPole,
+    rotorBackIronMode: effectiveInputs.rotorBackIronMode,
+    K_halbach: halbach.K_halbach,
   });
 
   if (turns.turnsWarning) {
@@ -370,6 +406,9 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     windingFactor,
     LCM_cogging,
     polePairs: geo.polePairs,
+    K_halbach: halbach.K_halbach,
+    K_halbach_ideal: halbach.K_halbach_ideal,
+    halbachCoggingFactor: halbach.coggingFactor,
     B_tooth_T: losses.B_tooth_T,
     B_yoke_T: losses.B_yoke_T,
     turnsPerPhase: turns.turnsPerPhase,
@@ -441,7 +480,8 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     solverContext: activeTermination.solverContext,
     performanceCurve: activeTermination.performanceCurve,
     windingConnectionModels,
-    windingConnectionModel: windingConnectionModels[inputs.windingTermination],
+    windingConnectionModel:
+      windingConnectionModels[effectiveInputs.windingTermination],
     terminationAnalysis,
     metricMeta: buildMetricMeta(),
     warnings,

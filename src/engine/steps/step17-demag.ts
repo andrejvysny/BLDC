@@ -17,6 +17,7 @@ export function computeDemagRisk(partial: {
   magnetThickness: number;
   H_operating: number;
   Hci_temp: number;
+  halbachDemagPenalty: number;
 }): DemagResult {
   const {
     turnsPerPhase,
@@ -28,15 +29,16 @@ export function computeDemagRisk(partial: {
   } = partial;
 
   const denom =
-    2 * (effectiveAirGap / 1000) +
-    (2 * magnetThickness) / 1000 / MU_R_NDFEB;
+    2 * (effectiveAirGap / 1000) + (2 * magnetThickness) / 1000 / MU_R_NDFEB;
 
-  const H_demag_stator =
-    denom > 0 ? (turnsPerPhase * maxIqPeak_A) / denom : 0;
+  const H_demag_stator = denom > 0 ? (turnsPerPhase * maxIqPeak_A) / denom : 0;
+
+  // Halbach arrays have higher demagnetization risk from neighboring segments
+  const H_demag_adj = H_demag_stator * partial.halbachDemagPenalty;
 
   // Total demagnetizing field
   const H_operating_magnitude = Math.abs(H_operating);
-  const H_total = H_operating_magnitude + H_demag_stator;
+  const H_total = H_operating_magnitude + H_demag_adj;
 
   // Hci_temp is in kA/m; margin as percentage
   const Hci_Am = Hci_temp * 1000;

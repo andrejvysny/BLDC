@@ -18,6 +18,8 @@ interface HeaderProps {
   inputs: MotorInputs;
   derived: MotorDerived;
   dispatch: Dispatch<InputAction>;
+  activeTab: "simulator" | "guide";
+  onTabChange: (tab: "simulator" | "guide") => void;
 }
 
 interface ChangeEntry {
@@ -81,7 +83,13 @@ function buildDerivedChanges(
   ];
 }
 
-export function Header({ inputs, derived, dispatch }: HeaderProps) {
+export function Header({
+  inputs,
+  derived,
+  dispatch,
+  activeTab,
+  onTabChange,
+}: HeaderProps) {
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(
     null,
   );
@@ -140,6 +148,35 @@ export function Header({ inputs, derived, dispatch }: HeaderProps) {
         <h1 className="text-lg font-bold text-slate-100 shrink-0">
           BLDC Motor Design Simulator
         </h1>
+
+        {/* Tab toggle */}
+        <div className="flex items-center rounded-full bg-slate-900/70 p-0.5 border border-slate-700">
+          <button
+            type="button"
+            onClick={() => onTabChange("simulator")}
+            className={`px-4 py-1 text-xs font-medium rounded-full transition-colors focus:outline-none focus:ring-1 focus:ring-blue-500 ${
+              activeTab === "simulator"
+                ? "bg-blue-600 text-white"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+            aria-pressed={activeTab === "simulator"}
+          >
+            Simulator
+          </button>
+          <button
+            type="button"
+            onClick={() => onTabChange("guide")}
+            className={`px-4 py-1 text-xs font-medium rounded-full transition-colors focus:outline-none focus:ring-1 focus:ring-blue-500 ${
+              activeTab === "guide"
+                ? "bg-blue-600 text-white"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+            aria-pressed={activeTab === "guide"}
+          >
+            Design Guide
+          </button>
+        </div>
+
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-1">
             <select

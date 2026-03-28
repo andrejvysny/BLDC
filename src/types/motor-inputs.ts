@@ -3,6 +3,8 @@ import type {
   SteelGradeKey,
   AWGKey,
   WindingTermination,
+  MagnetArrangement,
+  RotorBackIronMode,
 } from "./data-types";
 
 export interface MotorInputs {
@@ -34,4 +36,7 @@ export interface MotorInputs {
   toothWidthOverride: number | null;
   statorYokeOverride: number | null;
   rotorYokeOverride: number | null;
+  magnetArrangement: MagnetArrangement;
+  halbachSegmentsPerPole: number;
+  rotorBackIronMode: RotorBackIronMode;
 }

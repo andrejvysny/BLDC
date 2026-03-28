@@ -2,6 +2,7 @@ import { COLORS } from "@/utils/color";
 import { createArcPath } from "./utils";
 import type { Radii } from "./utils";
 import type { TooltipData } from "./SVGTooltip";
+import type { MagnetArrangement } from "@/types/data-types";
 
 interface Props {
   radii: Radii;
@@ -10,8 +11,29 @@ interface Props {
   magnetGrade: string;
   magnetThickness: number;
   Br_temp: number;
+  magnetArrangement: MagnetArrangement;
+  halbachSegmentsPerPole: number;
   onHover?: (e: React.MouseEvent, data: TooltipData) => void;
   onLeave?: () => void;
+}
+
+const PI2 = 2 * Math.PI;
+
+function halbachSegmentColor(magnetizationAngle: number): string {
+  const a = ((magnetizationAngle % PI2) + PI2) % PI2;
+  if (a < Math.PI / 4 || a > (7 * Math.PI) / 4) return COLORS.magnetN;
+  if (a > (3 * Math.PI) / 4 && a < (5 * Math.PI) / 4) return COLORS.magnetS;
+  if (a >= Math.PI / 4 && a <= (3 * Math.PI) / 4)
+    return COLORS.magnetTangentialCW;
+  return COLORS.magnetTangentialCCW;
+}
+
+function directionLabel(magnetizationAngle: number): string {
+  const a = ((magnetizationAngle % PI2) + PI2) % PI2;
+  if (a < Math.PI / 4 || a > (7 * Math.PI) / 4) return "Radial Out";
+  if (a > (3 * Math.PI) / 4 && a < (5 * Math.PI) / 4) return "Radial In";
+  if (a >= Math.PI / 4 && a <= (3 * Math.PI) / 4) return "Tangential CW";
+  return "Tangential CCW";
 }
 
 export function Magnets({
@@ -21,12 +43,33 @@ export function Magnets({
   magnetGrade,
   magnetThickness,
   Br_temp,
+  magnetArrangement,
+  halbachSegmentsPerPole,
   onHover,
   onLeave,
 }: Props) {
-  const poleSpan = (2 * Math.PI) / poleCount;
-  const arcSpan = embrace * poleSpan;
+  const poleSpan = PI2 / poleCount;
 
+  if (magnetArrangement === "halbach") {
+    return (
+      <g>
+        {renderHalbachMagnets(
+          radii,
+          poleCount,
+          poleSpan,
+          halbachSegmentsPerPole,
+          magnetGrade,
+          magnetThickness,
+          Br_temp,
+          onHover,
+          onLeave,
+        )}
+      </g>
+    );
+  }
+
+  // Conventional rendering
+  const arcSpan = embrace * poleSpan;
   return (
     <g>
       {Array.from({ length: poleCount }, (_, i) => {
@@ -76,4 +119,127 @@ export function Magnets({
       })}
     </g>
   );
+}
+
+function renderHalbachMagnets(
+  radii: Radii,
+  poleCount: number,
+  poleSpan: number,
+  segmentsPerPole: number,
+  magnetGrade: string,
+  magnetThickness: number,
+  Br_temp: number,
+  onHover?: (e: React.MouseEvent, data: TooltipData) => void,
+  onLeave?: () => void,
+) {
+  const elements: React.ReactElement[] = [];
+  const segPerPolePair = segmentsPerPole * 2;
+  const segArc = poleSpan / segmentsPerPole;
+  const midR = (radii.magnetInner + radii.magnetOuter) / 2;
+  const arrowLen = (radii.magnetOuter - radii.magnetInner) * 0.3;
+
+  for (let pole = 0; pole < poleCount; pole++) {
+    const poleStart = pole * poleSpan - poleSpan / 2;
+    const isNorthPole = pole % 2 === 0;
+
+    for (let seg = 0; seg < segmentsPerPole; seg++) {
+      const globalSegIndex = pole * segmentsPerPole + seg;
+      // k within the pole-pair (0-indexed within the pair)
+      const kInPair = isNorthPole ? seg : segmentsPerPole + seg;
+      // Magnetization angle: alpha_k = (2*k + 1) * pi / s
+      const magAngle = ((2 * kInPair + 1) * Math.PI) / segPerPolePair;
+
+      const segStart = poleStart + seg * segArc;
+      const segEnd = segStart + segArc;
+
+      const color = halbachSegmentColor(magAngle);
+      const path = createArcPath(
+        radii.magnetInner,
+        radii.magnetOuter,
+        segStart,
+        segEnd,
+      );
+
+      const label = directionLabel(magAngle);
+      const angleDeg = ((magAngle * 180) / Math.PI).toFixed(0);
+
+      elements.push(
+        <path
+          key={`seg-${globalSegIndex}`}
+          d={path}
+          fill={color}
+          opacity={0.9}
+          stroke="#0f172a"
+          strokeWidth={0.4}
+          style={{ cursor: onHover ? "pointer" : "default" }}
+          onMouseEnter={
+            onHover
+              ? (e) =>
+                  onHover(e, {
+                    title: `Segment ${globalSegIndex + 1}`,
+                    rows: [
+                      { label: "Grade", value: magnetGrade },
+                      {
+                        label: "Thickness",
+                        value: `${magnetThickness.toFixed(1)} mm`,
+                      },
+                      {
+                        label: "Br (temp)",
+                        value: `${Br_temp.toFixed(3)} T`,
+                      },
+                      { label: "Direction", value: label },
+                      { label: "Mag. Angle", value: `${angleDeg}\u00B0` },
+                    ],
+                  })
+              : undefined
+          }
+          onMouseLeave={onLeave}
+        />,
+      );
+
+      // Arrow showing magnetization direction
+      const segMidAngle = (segStart + segEnd) / 2;
+      // Arrow center in D3 convention (CW from top)
+      const cx = midR * Math.sin(segMidAngle);
+      const cy = -midR * Math.cos(segMidAngle);
+      // Arrow direction: magAngle is in the local pole frame,
+      // we need to rotate it to the global SVG frame
+      const globalMagDir = segMidAngle + magAngle;
+      const dx = arrowLen * Math.sin(globalMagDir);
+      const dy = -arrowLen * Math.cos(globalMagDir);
+
+      elements.push(
+        <line
+          key={`arrow-${globalSegIndex}`}
+          x1={cx - dx * 0.5}
+          y1={cy - dy * 0.5}
+          x2={cx + dx * 0.5}
+          y2={cy + dy * 0.5}
+          stroke="white"
+          strokeWidth={0.8}
+          strokeLinecap="round"
+          markerEnd="url(#halbach-arrow)"
+          pointerEvents="none"
+        />,
+      );
+    }
+  }
+
+  // Arrow marker definition
+  elements.unshift(
+    <defs key="halbach-defs">
+      <marker
+        id="halbach-arrow"
+        markerWidth="4"
+        markerHeight="4"
+        refX="3"
+        refY="2"
+        orient="auto"
+      >
+        <path d="M0,0 L4,2 L0,4 Z" fill="white" />
+      </marker>
+    </defs>,
+  );
+
+  return elements;
 }

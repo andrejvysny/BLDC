@@ -4,6 +4,8 @@ export const COLORS = {
   phaseC: "#3b82f6",
   magnetN: "#dc2626",
   magnetS: "#2563eb",
+  magnetTangentialCW: "#22c55e",
+  magnetTangentialCCW: "#eab308",
   steel: "#6b7280",
   aluminum: "#9ca3af",
   copper: "#f59e0b",

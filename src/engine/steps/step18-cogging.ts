@@ -21,6 +21,7 @@ export function computeCoggingTorque(
     stackLength: number;
     slotCount: number;
     poleCount: number;
+    halbachCoggingFactor: number;
   },
 ): CoggingResult {
   if (inputs.topology === "slotless") {
@@ -48,5 +49,5 @@ export function computeCoggingTorque(
       ? (Bg * Bg * (slotOpeningWidth / slotPitch) * Dg * Lstk) / (LCM_val * 0.5)
       : 0;
 
-  return { coggingTorque };
+  return { coggingTorque: coggingTorque * partial.halbachCoggingFactor };
 }

@@ -48,6 +48,8 @@ export function MotorCrossSection({ inputs, derived, rotorAngle = 0 }: Props) {
               magnetGrade={inputs.magnetGrade}
               magnetThickness={inputs.magnetThickness}
               Br_temp={derived.Br_temp}
+              magnetArrangement={inputs.magnetArrangement}
+              halbachSegmentsPerPole={inputs.halbachSegmentsPerPole}
               onHover={show}
               onLeave={hide}
             />

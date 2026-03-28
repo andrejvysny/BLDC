@@ -93,6 +93,8 @@ export interface OperatingPointSolverContext {
   steelLossKe: number;
   gapMeanDiameter_mm: number;
   stackLength_mm: number;
+  halbachIronLossToothFactor: number;
+  halbachIronLossYokeFactor: number;
 }
 
 export interface MotorDerived {
@@ -128,6 +130,9 @@ export interface MotorDerived {
   windingFactor: number;
   LCM_cogging: number;
   polePairs: number;
+  K_halbach: number;
+  K_halbach_ideal: number;
+  halbachCoggingFactor: number;
   B_tooth_T: number;
   B_yoke_T: number;
 

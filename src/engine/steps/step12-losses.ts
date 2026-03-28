@@ -62,6 +62,8 @@ export function computeLosses(
     statorOuterDiameter: number;
     steelLossKh: number;
     steelLossKe: number;
+    halbachIronLossToothFactor: number;
+    halbachIronLossYokeFactor: number;
   },
 ): LossResult {
   const {
@@ -140,6 +142,8 @@ export function computeLosses(
     steelLossKe,
     gapMeanDiameter_mm: gapMeanDiameter,
     stackLength_mm: stackLength,
+    halbachIronLossToothFactor: partial.halbachIronLossToothFactor,
+    halbachIronLossYokeFactor: partial.halbachIronLossYokeFactor,
   };
 
   const noLoadRPM = solveNoLoadRPM(solverContext);
