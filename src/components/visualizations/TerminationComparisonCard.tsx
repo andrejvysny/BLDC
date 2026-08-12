@@ -4,6 +4,7 @@ import type {
   TerminationModeAnalysis,
 } from "@/types";
 import { fmt, fmtSI } from "@/utils/format";
+import { formatCompact } from "@/utils/format-number";
 import { getTerminationLongLabel } from "@/utils/termination";
 import {
   CartesianGrid,
@@ -171,6 +172,7 @@ export function TerminationComparisonCard({
               type="number"
               domain={[0, maxRPM]}
               tick={{ fill: "#94a3b8", fontSize: 11 }}
+              tickFormatter={(value: number) => formatCompact(value)}
               stroke="#94a3b8"
               label={{
                 value: "Speed (RPM)",

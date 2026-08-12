@@ -1,5 +1,5 @@
 import { COLORS } from "@/utils/color";
-import { createArcPath } from "./utils";
+import { TWO_PI, createArcPath } from "./utils";
 import type { Radii } from "./utils";
 
 interface Props {
@@ -12,7 +12,7 @@ export function RotorBackIron({ radii }: Props) {
     radii.backIronInner,
     radii.bellInner,
     0,
-    2 * Math.PI,
+    TWO_PI,
   );
   return <path d={path} fill={COLORS.steel} />;
 }

@@ -1,5 +1,12 @@
 import { COLORS } from "@/utils/color";
-import { createArcPath } from "./utils";
+import {
+  TWO_PI,
+  computeCoilBand,
+  createArcPath,
+  polar,
+  tangentialRotationDeg,
+  toothCenterAngle,
+} from "./utils";
 import type { Radii } from "./utils";
 import type { WindingSlot } from "@/types/data-types";
 import type { TooltipData } from "./SVGTooltip";
@@ -8,21 +15,19 @@ interface Props {
   radii: Radii;
   slotCount: number;
   windingLayout: WindingSlot[];
+  /** True tooth width (mm) */
   toothWidth: number;
-  statorBoreOD: number;
   turnsPerTooth: number;
   wireDiameter: number;
   windingLayers: 1 | 2;
   fillFactorRequired: number;
   slotFillOK: boolean;
   wireGauge: string;
+  /** mm -> SVG units */
   scale: number;
   onHover?: (e: React.MouseEvent, data: TooltipData) => void;
   onLeave?: () => void;
 }
-
-// Must match StatorTeeth.tsx
-const TOOTH_VISUAL_FACTOR = 0.65;
 
 const COPPER_COLOR = "#e88030";
 const COPPER_OVERFILL = "#cc3333";
@@ -38,34 +43,34 @@ export function WindingCoils({
   slotCount,
   windingLayout,
   toothWidth,
-  statorBoreOD,
   turnsPerTooth,
   wireDiameter,
   windingLayers,
   fillFactorRequired,
   slotFillOK,
   wireGauge,
+  scale,
   onHover,
   onLeave,
 }: Props) {
-  const slotPitch = (2 * Math.PI) / slotCount;
-  const rawBodyHalf = toothWidth / (statorBoreOD / 2) / 2;
-  const bodyHalfAngle = rawBodyHalf * TOOTH_VISUAL_FACTOR;
-  const slotGapHalf = slotPitch / 2 - bodyHalfAngle;
-  // Band width driven by computed fillFactorRequired
-  const overlapAngle =
-    slotGapHalf * Math.max(Math.min(fillFactorRequired, 1.0), 0.1);
+  const slotPitch = slotCount > 0 ? TWO_PI / slotCount : 0;
   const copperFill = slotFillOK ? COPPER_COLOR : COPPER_OVERFILL;
 
   const innerR = radii.statorYokeOuter;
   const outerR = radii.toothTip;
+  const toothWidthSvg = toothWidth * scale;
+  // Widest angular tooth half-width across the slot depth is at the slot bottom
+  const bands = Array.from({ length: slotCount }, (_, i) =>
+    computeCoilBand(i, slotCount, toothWidthSvg, innerR, fillFactorRequired),
+  );
+  const toothHalfAngle = bands[0]?.toothHalfAngle ?? 0;
 
   return (
     <g>
-      {/* Slot backgrounds */}
+      {/* Slot backgrounds: the true gap between adjacent tooth flanks */}
       {Array.from({ length: slotCount }, (_, g) => {
-        const gapStart = g * slotPitch + bodyHalfAngle;
-        const gapEnd = (g + 1) * slotPitch - bodyHalfAngle;
+        const gapStart = toothCenterAngle(g, slotCount) + toothHalfAngle;
+        const gapEnd = gapStart + slotPitch - 2 * toothHalfAngle;
         return (
           <path
             key={`bg-${g}`}
@@ -77,24 +82,23 @@ export function WindingCoils({
         );
       })}
 
-      {/* Per-tooth copper band — simple arc over each tooth */}
+      {/* Per-tooth copper band — straddles tooth t, same index as the engine */}
       {windingLayout.map((slot, t) => {
-        const toothCenter = t * slotPitch;
-        const bandStart = toothCenter - bodyHalfAngle - overlapAngle;
-        const bandEnd = toothCenter + bodyHalfAngle + overlapAngle;
+        const band = bands[t];
+        if (!band) return null;
 
         const tooltipData: TooltipData = {
-          title: `Tooth ${t + 1} \u2014 Phase ${slot.phase}`,
+          title: `Tooth ${t + 1} — Phase ${slot.phase}`,
           rows: [
             { label: "Phase", value: slot.phase },
             {
               label: "Direction",
-              value: slot.direction === "out" ? "Out \u2299" : "In \u2297",
+              value: slot.direction === "out" ? "Out ⊙" : "In ⊗",
             },
             { label: "Turns/tooth", value: `${turnsPerTooth}` },
             { label: "Wire", value: wireGauge },
             {
-              label: "Wire \u00d8",
+              label: "Wire Ø",
               value: `${wireDiameter.toFixed(3)} mm`,
             },
             { label: "Layers", value: `${windingLayers}` },
@@ -112,7 +116,7 @@ export function WindingCoils({
         return (
           <path
             key={`coil-${t}`}
-            d={createArcPath(innerR, outerR, bandStart, bandEnd)}
+            d={createArcPath(innerR, outerR, band.start, band.end)}
             fill={copperFill}
             opacity={0.45}
             stroke="#0f172a"
@@ -126,12 +130,13 @@ export function WindingCoils({
 
       {/* Direction arrows */}
       {windingLayout.map((slot, i) => {
-        const centerAngle = i * slotPitch;
+        const centerAngle = toothCenterAngle(i, slotCount);
         const arrowR = (innerR + outerR) / 2;
-        const tx = arrowR * Math.sin(centerAngle);
-        const ty = -arrowR * Math.cos(centerAngle);
-        const angleDeg =
-          (centerAngle * 180) / Math.PI + (slot.direction === "out" ? 90 : -90);
+        const [tx, ty] = polar(arrowR, centerAngle);
+        const angleDeg = tangentialRotationDeg(
+          centerAngle,
+          slot.direction === "out" ? "cw" : "ccw",
+        );
 
         return (
           <g
@@ -151,10 +156,8 @@ export function WindingCoils({
 
       {/* Phase labels */}
       {windingLayout.map((slot, i) => {
-        const centerAngle = i * slotPitch;
-        const labelR = innerR + 4;
-        const lx = labelR * Math.sin(centerAngle);
-        const ly = -labelR * Math.cos(centerAngle);
+        const centerAngle = toothCenterAngle(i, slotCount);
+        const [lx, ly] = polar(innerR + 4, centerAngle);
         return (
           <text
             key={`lbl-${i}`}

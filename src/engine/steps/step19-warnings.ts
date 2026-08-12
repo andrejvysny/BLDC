@@ -18,6 +18,7 @@ export function generateWarnings(params: {
   fillFactorRequired: number;
   demagMargin_pct: number;
   operatingTemp: number;
+  estimatedWindingTemp_C: number;
   magnetGrade: MagnetGradeKey;
   kvLlRpmPerV: number;
   targetKv: number;
@@ -37,6 +38,7 @@ export function generateWarnings(params: {
     fillFactorRequired,
     demagMargin_pct,
     operatingTemp,
+    estimatedWindingTemp_C,
     magnetGrade,
     kvLlRpmPerV,
     targetKv,
@@ -75,8 +77,13 @@ export function generateWarnings(params: {
     });
   }
 
-  // 4. Demagnetization margin
-  if (demagMargin_pct < 15) {
+  // 4. Demagnetization margin (negative = magnets actively demagnetizing)
+  if (demagMargin_pct < 0) {
+    warnings.push({
+      level: "error",
+      message: `Demagnetization margin ${demagMargin_pct.toFixed(1)}% — magnets will be irreversibly demagnetized at peak current`,
+    });
+  } else if (demagMargin_pct < 15) {
     warnings.push({
       level: "warning",
       message: `Demagnetization margin only ${demagMargin_pct.toFixed(1)}%`,
@@ -89,6 +96,29 @@ export function generateWarnings(params: {
     warnings.push({
       level: "error",
       message: `Operating temperature (${operatingTemp}\u00B0C) exceeds magnet thermal limit (${magnetMaxTemp}\u00B0C)`,
+    });
+  }
+
+  // 5b. Predicted steady-state winding temperature vs magnet and insulation limits.
+  // operatingTemp is the user's assumption; estimatedWindingTemp_C is the model's
+  // own prediction at the continuous rating — flag when the prediction breaks limits.
+  const WIRE_INSULATION_MAX_C = 180; // class H enamel
+  if (estimatedWindingTemp_C > WIRE_INSULATION_MAX_C) {
+    warnings.push({
+      level: "error",
+      message: `Predicted winding temperature ${estimatedWindingTemp_C.toFixed(0)}°C exceeds wire insulation limit (${WIRE_INSULATION_MAX_C}°C)`,
+    });
+  }
+  if (estimatedWindingTemp_C > magnetMaxTemp) {
+    warnings.push({
+      level: "warning",
+      message: `Predicted winding temperature ${estimatedWindingTemp_C.toFixed(0)}°C exceeds magnet thermal limit (${magnetMaxTemp}°C) — magnets may run hotter than assumed`,
+    });
+  }
+  if (estimatedWindingTemp_C > operatingTemp + 10) {
+    warnings.push({
+      level: "warning",
+      message: `Predicted winding temperature ${estimatedWindingTemp_C.toFixed(0)}°C exceeds the assumed operating temperature (${operatingTemp}°C) — resistance, Kv and demag margin are computed optimistically`,
     });
   }
 

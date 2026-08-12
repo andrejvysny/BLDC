@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { formatCompact } from "@/utils/format-number";
 
 interface SliderInputProps {
   label: string;
@@ -90,9 +91,9 @@ export function SliderInput({
         aria-valuenow={value}
       />
       <div className="flex justify-between">
-        <span className="text-xs text-slate-500">{min}</span>
+        <span className="text-xs text-slate-500">{formatCompact(min, 2)}</span>
         {hint && <span className="text-xs text-slate-500 italic">{hint}</span>}
-        <span className="text-xs text-slate-500">{max}</span>
+        <span className="text-xs text-slate-500">{formatCompact(max, 2)}</span>
       </div>
     </div>
   );

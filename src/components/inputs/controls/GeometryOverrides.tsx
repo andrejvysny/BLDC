@@ -13,6 +13,8 @@ interface GeometryOverridesProps {
     toothWidthAuto: number;
     statorYokeAuto: number;
     rotorBackIronAuto: number;
+    slotIsthmusHeightAuto: number;
+    slotWedgeHeightAuto: number;
   };
   dispatch: Dispatch<InputAction>;
   constraints: InputConstraints;
@@ -107,7 +109,9 @@ export function GeometryOverrides({
       | "slotDepthOverride"
       | "toothWidthOverride"
       | "statorYokeOverride"
-      | "rotorYokeOverride",
+      | "rotorYokeOverride"
+      | "slotIsthmusHeightOverride"
+      | "slotWedgeHeightOverride",
     value: number | null,
   ) {
     dispatch({ type: "SET_FIELD", field, value });
@@ -206,6 +210,42 @@ export function GeometryOverrides({
             }
             onChangeValue={(v) => setOverride("rotorYokeOverride", v)}
           />
+          {inputs.topology === "slotted" && (
+            <>
+              <OverrideRow
+                label="Slot Isthmus (Hs0)"
+                autoValue={derived.slotIsthmusHeightAuto}
+                overrideValue={inputs.slotIsthmusHeightOverride}
+                unit="mm"
+                decimals={2}
+                constraintRange={constraints.slotIsthmusHeightOverride}
+                onToggleAuto={(auto) =>
+                  setOverride(
+                    "slotIsthmusHeightOverride",
+                    auto ? null : derived.slotIsthmusHeightAuto,
+                  )
+                }
+                onChangeValue={(v) =>
+                  setOverride("slotIsthmusHeightOverride", v)
+                }
+              />
+              <OverrideRow
+                label="Slot Wedge (Hs1)"
+                autoValue={derived.slotWedgeHeightAuto}
+                overrideValue={inputs.slotWedgeHeightOverride}
+                unit="mm"
+                decimals={2}
+                constraintRange={constraints.slotWedgeHeightOverride}
+                onToggleAuto={(auto) =>
+                  setOverride(
+                    "slotWedgeHeightOverride",
+                    auto ? null : derived.slotWedgeHeightAuto,
+                  )
+                }
+                onChangeValue={(v) => setOverride("slotWedgeHeightOverride", v)}
+              />
+            </>
+          )}
         </div>
       )}
     </div>

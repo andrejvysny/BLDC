@@ -1,13 +1,22 @@
 import { COLORS } from "@/utils/color";
-import { createTShapedToothPath } from "./utils";
+import {
+  TWO_PI,
+  angularHalfWidth,
+  createTShapedToothPath,
+  toothCenterAngle,
+} from "./utils";
 import type { Radii } from "./utils";
 import type { TooltipData } from "./SVGTooltip";
 
 interface Props {
   radii: Radii;
   slotCount: number;
+  /** True tooth width (mm) */
   toothWidth: number;
-  statorBoreOD: number;
+  /** True slot opening width at the bore (mm) */
+  slotOpeningWidth: number;
+  /** mm -> SVG units */
+  scale: number;
   B_tooth?: number;
   onHover?: (e: React.MouseEvent, data: TooltipData) => void;
   onLeave?: () => void;
@@ -17,28 +26,29 @@ export function StatorTeeth({
   radii,
   slotCount,
   toothWidth,
-  statorBoreOD,
+  slotOpeningWidth,
+  scale,
   B_tooth,
   onHover,
   onLeave,
 }: Props) {
-  const slotPitch = (2 * Math.PI) / slotCount;
-  const rawBodyHalf = toothWidth / (statorBoreOD / 2) / 2;
-  // Visual thinning: reduce body width to 65% for clearer slot visibility
-  const bodyHalfAngle = rawBodyHalf * 0.65;
-  // Tip overhang: extend 35% into each adjacent slot gap
-  const slotGapHalfAngle = slotPitch / 2 - bodyHalfAngle;
-  const tipHalfAngle = bodyHalfAngle + Math.max(slotGapHalfAngle * 0.35, 0);
+  const slotPitch = slotCount > 0 ? TWO_PI / slotCount : 0;
+  const toothWidthSvg = toothWidth * scale;
+  // Tip half-angle matches the engine: slotPitch/2 minus half the slot opening
+  const tipHalfAngle = Math.max(
+    slotPitch / 2 - angularHalfWidth(slotOpeningWidth * scale, radii.statorBore),
+    0,
+  );
 
   return (
     <g>
       {Array.from({ length: slotCount }, (_, i) => {
-        const centerAngle = i * slotPitch;
+        const centerAngle = toothCenterAngle(i, slotCount);
         const path = createTShapedToothPath(
           radii.statorYokeOuter,
           radii.toothTip,
           radii.statorBore,
-          bodyHalfAngle,
+          toothWidthSvg,
           tipHalfAngle,
           centerAngle,
         );

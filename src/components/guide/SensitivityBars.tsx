@@ -31,6 +31,42 @@ function formatDelta(v: number): string {
   return `${sign}${v.toFixed(1)}%`;
 }
 
+interface BarLabelProps {
+  x?: string | number;
+  y?: string | number;
+  width?: string | number;
+  height?: string | number;
+  value?: string | number;
+}
+
+const LABEL_PAD = 6;
+
+/**
+ * Value label pinned to the outer end of the bar with padding, so it never
+ * collides with the category label on the Y axis.
+ */
+function BarValueLabel({ x, y, width, height, value }: BarLabelProps) {
+  const bx = Number(x ?? 0);
+  const by = Number(y ?? 0);
+  const bw = Number(width ?? 0);
+  const bh = Number(height ?? 0);
+  const text = String(value ?? "");
+  const negative = text.startsWith("-");
+
+  return (
+    <text
+      x={negative ? bx - LABEL_PAD : bx + bw + LABEL_PAD}
+      y={by + bh / 2}
+      dy={3.5}
+      textAnchor={negative ? "end" : "start"}
+      fill="#94a3b8"
+      fontSize={10}
+    >
+      {text}
+    </text>
+  );
+}
+
 function buildEntries(deltas: Record<OutputMetricKey, number>): BarEntry[] {
   return (Object.entries(deltas) as [OutputMetricKey, number][])
     .map(([key, value]) => ({
@@ -95,7 +131,7 @@ export function SensitivityBars({
           <YAxis
             type="category"
             dataKey="label"
-            width={70}
+            width={80}
             tick={{ fill: "#cbd5e1", fontSize: 11 }}
             axisLine={false}
             tickLine={false}
@@ -107,11 +143,7 @@ export function SensitivityBars({
                 fill={entry.value >= 0 ? "#22c55e" : "#ef4444"}
               />
             ))}
-            <LabelList
-              dataKey="formatted"
-              position="right"
-              style={{ fill: "#94a3b8", fontSize: 10 }}
-            />
+            <LabelList dataKey="formatted" content={BarValueLabel} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>

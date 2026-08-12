@@ -1,7 +1,7 @@
 import type { MotorInputs } from "@/types/motor-inputs";
 import type { MotorDerived } from "@/types/motor-derived";
 import { mmToSvg, CX, CY } from "./utils";
-import { fmt } from "@/utils/format";
+import { formatMm } from "@/utils/format-number";
 import type { DiagramSize } from "../shared/diagram-layout";
 
 interface Props {
@@ -28,10 +28,6 @@ export function DimensionLines({
   const statorBoreR = mmToSvg(derived.statorOuterDiameter / 2, scale);
   const fontSize = layoutSize === "compact" ? FONT_SIZE - 1 : FONT_SIZE;
   const odYOffset = layoutSize === "compact" ? 20 : 12;
-  const gapTextDx = layoutSize === "compact" ? 40 : 32;
-  const gapTextDy = layoutSize === "compact" ? 22 : 16;
-  const magTextDx = layoutSize === "compact" ? 40 : 32;
-  const magTextDy = layoutSize === "compact" ? 34 : 30;
 
   // Motor OD: horizontal line above motor
   const odY = CY - motorR - odYOffset;
@@ -41,6 +37,15 @@ export function DimensionLines({
   // Magnet thickness midpoint
   const magMidR = (magnetInnerR + magnetOuterR) / 2;
   const magX = CX + magMidR;
+
+  // Callout labels are stacked in the bottom-right corner, clear of the
+  // drawing and inside the 480-wide viewBox (right-anchored so long values
+  // never clip), joined to their features with leader lines.
+  const calloutTextX = 476;
+  const calloutLeaderX = 398;
+  const calloutRowGap = layoutSize === "compact" ? 14 : 16;
+  const magLabelY = 472;
+  const gapLabelY = magLabelY - calloutRowGap;
 
   return (
     <g>
@@ -91,7 +96,7 @@ export function DimensionLines({
         fontSize={fontSize}
         fill={TEXT_FILL}
       >
-        OD {fmt(inputs.motorOD, 0)} mm
+        OD {formatMm(inputs.motorOD)}
       </text>
 
       {/* Air gap callout (right side) */}
@@ -108,20 +113,21 @@ export function DimensionLines({
             markerEnd={`url(#${ARROW_ID})`}
           />
           <line
-            x1={agX + 8}
+            x1={agX + 4}
             y1={CY}
-            x2={agX + gapTextDx - 8}
-            y2={CY - gapTextDy + 6}
+            x2={calloutLeaderX}
+            y2={gapLabelY - 3}
             stroke={STROKE}
             strokeWidth={0.5}
           />
           <text
-            x={agX + gapTextDx}
-            y={CY - gapTextDy}
+            x={calloutTextX}
+            y={gapLabelY}
             fontSize={fontSize}
             fill={TEXT_FILL}
+            textAnchor="end"
           >
-            Gap {fmt(inputs.airGap, 2)} mm
+            Gap {formatMm(inputs.airGap, 2)}
           </text>
         </>
       )}
@@ -138,20 +144,21 @@ export function DimensionLines({
         markerEnd={`url(#${ARROW_ID})`}
       />
       <line
-        x1={magX + 8}
+        x1={magX + 4}
         y1={CY + 14}
-        x2={magX + magTextDx - 2}
-        y2={CY + magTextDy - 4}
+        x2={calloutLeaderX}
+        y2={magLabelY - 3}
         stroke={STROKE}
         strokeWidth={0.5}
       />
       <text
-        x={magX + magTextDx}
-        y={CY + magTextDy}
+        x={calloutTextX}
+        y={magLabelY}
         fontSize={fontSize}
         fill={TEXT_FILL}
+        textAnchor="end"
       >
-        Mag {fmt(inputs.magnetThickness, 1)} mm
+        Mag {formatMm(inputs.magnetThickness)}
       </text>
     </g>
   );

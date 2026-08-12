@@ -16,6 +16,19 @@ function normalizeNullableNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+// Finiteness + sign guard only — NaN/Infinity/impossible-negative falls back
+// to the default. Range clamping into slider min/max is a separate concern
+// handled downstream by clampInputsToConstraints (reducer/clamp-inputs.ts).
+function normalizeFiniteNumber(
+  value: unknown,
+  fallback: number,
+  { min }: { min?: number } = {},
+): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  if (min !== undefined && value < min) return fallback;
+  return value;
+}
+
 function normalizeMagnetArrangement(value: unknown): MagnetArrangement {
   return value === "halbach" ? "halbach" : "conventional";
 }
@@ -37,6 +50,89 @@ export function normalizeMotorInputs(
     ...partial,
     windingLayers: normalizeWindingLayers(partial.windingLayers),
     windingTermination: normalizeWindingTermination(partial.windingTermination),
+    motorOD: normalizeFiniteNumber(partial.motorOD, DEFAULT_INPUTS.motorOD, {
+      min: 0,
+    }),
+    targetKv: normalizeFiniteNumber(
+      partial.targetKv,
+      DEFAULT_INPUTS.targetKv,
+      { min: 0 },
+    ),
+    slotCount: normalizeFiniteNumber(
+      partial.slotCount,
+      DEFAULT_INPUTS.slotCount,
+      { min: 0 },
+    ),
+    poleCount: normalizeFiniteNumber(
+      partial.poleCount,
+      DEFAULT_INPUTS.poleCount,
+      { min: 0 },
+    ),
+    // Not in the task's field list, but the same class of unguarded numeric
+    // field — negative supply voltage is just as impossible as negative Kv.
+    supplyVoltage: normalizeFiniteNumber(
+      partial.supplyVoltage,
+      DEFAULT_INPUTS.supplyVoltage,
+      { min: 0 },
+    ),
+    magnetThickness: normalizeFiniteNumber(
+      partial.magnetThickness,
+      DEFAULT_INPUTS.magnetThickness,
+      { min: 0 },
+    ),
+    magnetEmbrace: normalizeFiniteNumber(
+      partial.magnetEmbrace,
+      DEFAULT_INPUTS.magnetEmbrace,
+      { min: 0 },
+    ),
+    airGap: normalizeFiniteNumber(partial.airGap, DEFAULT_INPUTS.airGap, {
+      min: 0,
+    }),
+    stackLength: normalizeFiniteNumber(
+      partial.stackLength,
+      DEFAULT_INPUTS.stackLength,
+      { min: 0 },
+    ),
+    bellThickness: normalizeFiniteNumber(
+      partial.bellThickness,
+      DEFAULT_INPUTS.bellThickness,
+      { min: 0 },
+    ),
+    wireDiameterOverride: normalizeFiniteNumber(
+      partial.wireDiameterOverride,
+      DEFAULT_INPUTS.wireDiameterOverride,
+      { min: 0 },
+    ),
+    slotOpeningWidth: normalizeFiniteNumber(
+      partial.slotOpeningWidth,
+      DEFAULT_INPUTS.slotOpeningWidth,
+      { min: 0 },
+    ),
+    windingThickness: normalizeFiniteNumber(
+      partial.windingThickness,
+      DEFAULT_INPUTS.windingThickness,
+      { min: 0 },
+    ),
+    currentDensity: normalizeFiniteNumber(
+      partial.currentDensity,
+      DEFAULT_INPUTS.currentDensity,
+      { min: 0 },
+    ),
+    // Temperatures may legitimately be negative (e.g. sub-zero ambient) — no
+    // sign guard, finiteness only.
+    ambientTemp: normalizeFiniteNumber(
+      partial.ambientTemp,
+      DEFAULT_INPUTS.ambientTemp,
+    ),
+    operatingTemp: normalizeFiniteNumber(
+      partial.operatingTemp,
+      DEFAULT_INPUTS.operatingTemp,
+    ),
+    slotBottomFilletRadius: normalizeFiniteNumber(
+      partial.slotBottomFilletRadius,
+      DEFAULT_INPUTS.slotBottomFilletRadius,
+      { min: 0 },
+    ),
     statorCenterBoreOD: normalizeNullableNumber(partial.statorCenterBoreOD),
     slotDepthOverride: normalizeNullableNumber(partial.slotDepthOverride),
     toothWidthOverride: normalizeNullableNumber(partial.toothWidthOverride),
@@ -47,5 +143,11 @@ export function normalizeMotorInputs(
       partial.halbachSegmentsPerPole,
     ),
     rotorBackIronMode: normalizeRotorBackIronMode(partial.rotorBackIronMode),
+    slotIsthmusHeightOverride: normalizeNullableNumber(
+      partial.slotIsthmusHeightOverride,
+    ),
+    slotWedgeHeightOverride: normalizeNullableNumber(
+      partial.slotWedgeHeightOverride,
+    ),
   };
 }

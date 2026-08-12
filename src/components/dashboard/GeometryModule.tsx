@@ -15,6 +15,7 @@ import { GeometryOverrides } from "@/components/inputs/controls/GeometryOverride
 
 import { MotorCrossSection } from "@/components/visualizations/MotorCrossSection";
 import { GeometrySummary } from "@/components/results/GeometrySummary";
+import { DxfExportButton } from "@/components/export/DxfExportButton";
 import { computeAll } from "@/engine";
 
 const TOPOLOGY_OPTIONS = [
@@ -169,6 +170,9 @@ export function GeometryModule({
                 rotorAngle={rotorAngle}
               />
             </div>
+            <div className="mt-2 flex justify-end">
+              <DxfExportButton inputs={inputs} derived={derived} />
+            </div>
           </div>
         </div>
 
@@ -212,6 +216,8 @@ export function GeometryModule({
                   toothWidthAuto: derived.toothWidthAuto,
                   statorYokeAuto: derived.statorYokeAuto,
                   rotorBackIronAuto: derived.rotorBackIronAuto,
+                  slotIsthmusHeightAuto: derived.slotIsthmusHeightAuto,
+                  slotWedgeHeightAuto: derived.slotWedgeHeightAuto,
                 }}
                 dispatch={dispatch}
                 constraints={constraints}

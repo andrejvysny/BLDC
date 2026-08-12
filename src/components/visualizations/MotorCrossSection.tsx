@@ -1,6 +1,9 @@
+import { useMemo, useState } from "react";
 import type { MotorInputs } from "@/types/motor-inputs";
 import type { MotorDerived } from "@/types/motor-derived";
 import { CX, CY, computeRadii } from "./cross-section/utils";
+import { AccurateStatorTeeth } from "./cross-section/AccurateStatorTeeth";
+import { computeMotorGeometry2D } from "@/engine/geometry-2d";
 import { RotorBell } from "./cross-section/RotorBell";
 import { RotorBackIron } from "./cross-section/RotorBackIron";
 import { Magnets } from "./cross-section/Magnets";
@@ -28,13 +31,20 @@ export function MotorCrossSection({ inputs, derived, rotorAngle = 0 }: Props) {
   const scale = 190 / (inputs.motorOD / 2);
   const radii = computeRadii(inputs, derived, scale);
   const { tooltip, show, hide } = useTooltip();
+  const [accurateMode, setAccurateMode] = useState(true);
 
-  // Convert electrical angle to mechanical angle (degrees)
-  const rotorRotation = rotorAngle * (inputs.poleCount / 2);
+  const geometry = useMemo(
+    () => computeMotorGeometry2D(inputs, derived),
+    [inputs, derived],
+  );
+
+  // Convert electrical angle to mechanical angle (degrees): theta_m = theta_e / polePairs
+  const rotorRotation =
+    inputs.poleCount > 0 ? rotorAngle / (inputs.poleCount / 2) : 0;
   const B_tooth = derived.B_tooth_T;
 
   return (
-    <div ref={containerRef} className="h-full w-full">
+    <div ref={containerRef} className="h-full w-full relative">
       <svg viewBox="0 0 480 480" className="w-full h-full">
         <g transform={`translate(${CX}, ${CY})`}>
           {/* Rotor group: rotates with rotor angle */}
@@ -58,21 +68,31 @@ export function MotorCrossSection({ inputs, derived, rotorAngle = 0 }: Props) {
           {/* Stator group: stationary */}
           {inputs.topology === "slotted" ? (
             <>
-              <StatorTeeth
-                radii={radii}
-                slotCount={inputs.slotCount}
-                toothWidth={derived.toothWidth}
-                statorBoreOD={derived.statorOuterDiameter}
-                B_tooth={B_tooth}
-                onHover={show}
-                onLeave={hide}
-              />
+              {accurateMode ? (
+                <AccurateStatorTeeth
+                  geometry={geometry}
+                  scale={scale}
+                  B_tooth={B_tooth}
+                  onHover={show}
+                  onLeave={hide}
+                />
+              ) : (
+                <StatorTeeth
+                  radii={radii}
+                  slotCount={inputs.slotCount}
+                  toothWidth={derived.toothWidth}
+                  slotOpeningWidth={derived.slotOpeningWidth}
+                  scale={scale}
+                  B_tooth={B_tooth}
+                  onHover={show}
+                  onLeave={hide}
+                />
+              )}
               <WindingCoils
                 radii={radii}
                 slotCount={inputs.slotCount}
                 windingLayout={derived.windingLayout}
                 toothWidth={derived.toothWidth}
-                statorBoreOD={derived.statorOuterDiameter}
                 turnsPerTooth={derived.turnsPerTooth}
                 wireDiameter={derived.wireDiameter}
                 windingLayers={inputs.windingLayers}
@@ -89,7 +109,24 @@ export function MotorCrossSection({ inputs, derived, rotorAngle = 0 }: Props) {
               />
             </>
           ) : (
-            <SlotlessWinding radii={radii} />
+            <SlotlessWinding
+              radii={radii}
+              poleCount={inputs.poleCount}
+              turnsPerTooth={derived.turnsPerTooth}
+              wireDiameter={derived.wireDiameter}
+              windingLayers={inputs.windingLayers}
+              fillFactorRequired={derived.fillFactorRequired}
+              slotFillOK={derived.slotFillOK}
+              wireGauge={
+                inputs.wireOverrideEnabled
+                  ? `${derived.wireDiameter.toFixed(2)}mm`
+                  : inputs.wireGauge
+              }
+              windingThickness={inputs.windingThickness}
+              scale={scale}
+              onHover={show}
+              onLeave={hide}
+            />
           )}
           <StatorYoke
             radii={radii}
@@ -110,6 +147,15 @@ export function MotorCrossSection({ inputs, derived, rotorAngle = 0 }: Props) {
         {/* Tooltip overlay: renders on top of all elements */}
         <SVGTooltipOverlay tooltip={tooltip} />
       </svg>
+      {inputs.topology === "slotted" && (
+        <button
+          type="button"
+          onClick={() => setAccurateMode((m) => !m)}
+          className="absolute top-1 right-1 px-2 py-0.5 text-[10px] rounded bg-slate-700 text-slate-400 hover:text-slate-200 hover:bg-slate-600 transition-colors"
+        >
+          {accurateMode ? "Accurate" : "Schematic"}
+        </button>
+      )}
     </div>
   );
 }

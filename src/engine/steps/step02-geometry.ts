@@ -35,6 +35,14 @@ export interface GeometryResult {
   statorYokeThickness: number;
   statorYokeAuto: number;
   stackingFactor: number;
+  slotIsthmusHeight: number;
+  slotIsthmusHeightAuto: number;
+  slotWedgeHeight: number;
+  slotWedgeHeightAuto: number;
+  slotOpeningWidth: number;
+  slotBottomFilletRadius: number;
+  slotWidthAtShoe: number;
+  slotWidthAtBottom: number;
 }
 
 export function computeGeometryChain(
@@ -128,12 +136,90 @@ export function computeGeometryChain(
     const statorCenterBoreOD =
       inputs.statorCenterBoreOD ?? statorCenterBoreODAuto;
 
-    let slotDepthAuto =
+    // Slot depth: limited by yoke space AND cylindrical tooth-meeting radius
+    const R_bore = statorOuterDiameter / 2;
+    const slotPitchAngle_pre =
+      inputs.slotCount > 0 ? (2 * Math.PI) / inputs.slotCount : 0;
+    // Radius where teeth meet (slot width = 0)
+    const R_teeth_meet =
+      slotPitchAngle_pre > 0 ? toothWidth / slotPitchAngle_pre : 0;
+    // Max depth before teeth meet (with 20% margin for minimum slot width)
+    const maxSlotDepthCylindrical = Math.max(
+      (R_bore - R_teeth_meet) * 0.8,
+      0.5,
+    );
+    // Radial-chain bound: what is left between bore and center bore after the yoke
+    const slotDepthRadialMax =
       (statorOuterDiameter - statorCenterBoreOD) / 2 - statorYokeThickness;
+    let slotDepthAuto = Math.min(slotDepthRadialMax, maxSlotDepthCylindrical);
     slotDepthAuto = Math.max(slotDepthAuto, 1);
-    const slotDepth = inputs.slotDepthOverride ?? slotDepthAuto;
 
-    const slotArea = Math.max(slotDepth * slotWidth, 0);
+    // An override must respect the same physical limits as the auto value —
+    // past the cylindrical cap the slot half-angle goes negative and the slot
+    // contour self-intersects.
+    let slotDepth = slotDepthAuto;
+    if (inputs.slotDepthOverride !== null) {
+      let override = Math.min(
+        inputs.slotDepthOverride,
+        maxSlotDepthCylindrical,
+      );
+      if (slotDepthRadialMax > 0) {
+        override = Math.min(override, slotDepthRadialMax);
+      }
+      slotDepth = Math.max(override, 0.5);
+    }
+
+    // Slot profile (semi-closed, SlotW11-style)
+    const Bs0 = inputs.slotOpeningWidth;
+
+    // Auto-size Hs0 and Hs1 (clamped to max 50% of slotDepth combined)
+    const maxShoeDepth = slotDepth * 0.5;
+    const slotIsthmusHeightAuto = Math.min(
+      Math.max(0.3 * Bs0, 0.2),
+      maxShoeDepth * 0.4,
+    );
+    const slotWedgeHeightAuto = Math.min(
+      Math.max(0.06 * slotDepth, 0.3),
+      maxShoeDepth * 0.6,
+    );
+    let Hs0 = inputs.slotIsthmusHeightOverride ?? slotIsthmusHeightAuto;
+    let Hs1 = inputs.slotWedgeHeightOverride ?? slotWedgeHeightAuto;
+    // Safety clamp: shoe cannot exceed 60% of slot depth
+    if (Hs0 + Hs1 > slotDepth * 0.6) {
+      const scale = (slotDepth * 0.6) / (Hs0 + Hs1);
+      Hs0 *= scale;
+      Hs1 *= scale;
+    }
+
+    // Slot widths at key radii (outrunner: bore is outer, yoke is inner)
+    const R_shoe = R_bore - Hs0 - Hs1;
+    const R_bottom = R_bore - slotDepth;
+    const slotPitchAngle = slotPitchAngle_pre;
+    const slotWidthAtShoe = Math.max(slotPitchAngle * R_shoe - toothWidth, 0);
+    const slotWidthAtBottom = Math.max(
+      slotPitchAngle * R_bottom - toothWidth,
+      0,
+    );
+
+    // Clamp fillet radius to available space at slot bottom
+    const Rs = Math.min(
+      inputs.slotBottomFilletRadius,
+      slotWidthAtBottom / 2,
+      (slotDepth - Hs0 - Hs1) / 2,
+    );
+
+    // Cylindrical slot area: main body + wedge taper - fillets
+    const R_bodyTop = R_shoe;
+    const R_bodyBottom = R_bottom;
+    const A_body =
+      R_bodyTop > R_bodyBottom
+        ? (slotPitchAngle * (R_bodyTop ** 2 - R_bodyBottom ** 2)) / 2 -
+          toothWidth * (R_bodyTop - R_bodyBottom)
+        : 0;
+    const A_wedge = ((Bs0 + slotWidthAtShoe) / 2) * Hs1;
+    // Two quarter-circle fillets at slot bottom: 2 * Rs²(1 - π/4)
+    const A_fillet = Rs ** 2 * (2 - Math.PI / 2);
+    const slotArea = Math.max(A_body + A_wedge - A_fillet, 0);
 
     return {
       polePairs,
@@ -156,6 +242,14 @@ export function computeGeometryChain(
       statorYokeThickness,
       statorYokeAuto,
       stackingFactor,
+      slotIsthmusHeight: Hs0,
+      slotIsthmusHeightAuto,
+      slotWedgeHeight: Hs1,
+      slotWedgeHeightAuto,
+      slotOpeningWidth: Bs0,
+      slotBottomFilletRadius: Rs,
+      slotWidthAtShoe,
+      slotWidthAtBottom,
     };
   }
 
@@ -200,5 +294,13 @@ export function computeGeometryChain(
     statorYokeThickness,
     statorYokeAuto,
     stackingFactor,
+    slotIsthmusHeight: 0,
+    slotIsthmusHeightAuto: 0,
+    slotWedgeHeight: 0,
+    slotWedgeHeightAuto: 0,
+    slotOpeningWidth: 0,
+    slotBottomFilletRadius: 0,
+    slotWidthAtShoe: 0,
+    slotWidthAtBottom: 0,
   };
 }

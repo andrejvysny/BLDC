@@ -1,5 +1,5 @@
 import { COLORS } from "@/utils/color";
-import { createArcPath } from "./utils";
+import { TWO_PI, createArcPath } from "./utils";
 import type { Radii } from "./utils";
 import type { TooltipData } from "./SVGTooltip";
 
@@ -15,7 +15,7 @@ export function StatorYoke({ radii, yokeThickness, onHover, onLeave }: Props) {
     radii.statorYokeInner,
     radii.statorYokeOuter,
     0,
-    2 * Math.PI,
+    TWO_PI,
   );
   return (
     <path

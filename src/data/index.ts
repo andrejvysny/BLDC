@@ -7,7 +7,6 @@ export {
   STEEL_DENSITY,
   MU_R_NDFEB,
   K_LEAK,
-  K_SAT,
   B_TOOTH_MAX,
   B_YOKE_MAX,
   B_ROTOR_YOKE_MAX,

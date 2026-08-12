@@ -120,6 +120,16 @@ export interface MotorDerived {
   magnetInnerDiameter: number;
   stackingFactor: number;
 
+  // Slot profile (mm)
+  slotIsthmusHeight: number;
+  slotIsthmusHeightAuto: number;
+  slotWedgeHeight: number;
+  slotWedgeHeightAuto: number;
+  slotOpeningWidth: number;
+  slotBottomFilletRadius: number;
+  slotWidthAtShoe: number;
+  slotWidthAtBottom: number;
+
   // Magnetics
   Br_temp: number;
   Hci_temp: number;
@@ -127,6 +137,7 @@ export interface MotorDerived {
   Bg: number;
   Bg1: number;
   fluxPerPole: number;
+  fluxFundamentalPerPole: number;
   windingFactor: number;
   LCM_cogging: number;
   polePairs: number;

@@ -24,4 +24,7 @@ export interface InputConstraints {
   toothWidthOverride: ConstraintRange;
   statorYokeOverride: ConstraintRange;
   rotorYokeOverride: ConstraintRange;
+  slotIsthmusHeightOverride: ConstraintRange;
+  slotWedgeHeightOverride: ConstraintRange;
+  slotBottomFilletRadius: ConstraintRange;
 }

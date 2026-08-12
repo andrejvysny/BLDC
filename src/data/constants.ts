@@ -5,8 +5,10 @@ export const ALPHA_BR = -0.0011; // Br temp coefficient /°C
 export const BETA_HCI = -0.0055; // Hci temp coefficient /°C
 export const STEEL_DENSITY = 7650; // kg/m³
 export const MU_R_NDFEB = 1.05; // recoil permeability
-export const K_LEAK = 1.1; // leakage factor
-export const K_SAT = 1.05; // saturation factor
+// Inter-pole leakage permeance ratio Phi_magnet / Phi_gap. Typical 1.05-1.15
+// for surface-PM rotors; the flux that shorts pole-to-pole never reaches the
+// gap. Saturation is no longer a constant — step10 iterates mu_r(B) instead.
+export const K_LEAK = 1.1;
 export const B_TOOTH_MAX = 1.5; // T
 export const B_YOKE_MAX = 1.5; // T
 export const B_ROTOR_YOKE_MAX = 1.2; // T

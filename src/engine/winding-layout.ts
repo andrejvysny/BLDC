@@ -67,13 +67,26 @@ export function computeWindingLayout(
 }
 
 /**
- * Compute winding factor using phasor summation method.
- * Works for any slot/pole combination and harmonic order.
+ * Compute winding factor by per-coil EMF phasor summation.
+ * Works for any tooth-concentrated slot/pole combination and harmonic order.
+ *
+ * Each tooth coil spans exactly one slot pitch, so its EMF phasor is the
+ * DIFFERENCE of its two coil-side phasors — pitch and distribution effects
+ * are both inherent in the coil-phasor sum (no separate kp needed):
+ *
+ *   coil_t = e^(i*h*t*alpha) - e^(i*h*(t+1)*alpha),  |coil_t| = 2*sin(h*alpha/2)
+ *   kw = |sum over phase-A coils| / (2 * n_A)
+ *
+ * 2-layer: a coil on every tooth. 1-layer: coils on alternate teeth (requires
+ * even slot count). Coils are assigned to phase A by their EMF angle falling
+ * in the +/-30 deg sectors around 0/180 deg (negated in the 180 sector).
+ * Hand-verified: 6S4P 1-layer -> 0.866, 12S14P 1-layer -> 0.966,
+ * 12S14P 2-layer -> 0.933, 12S10P both layers.
  */
 export function computeWindingFactor(
   slots: number,
   poles: number,
-  _layers: 1 | 2 | 3,
+  layers: 1 | 2 | 3,
   harmonicOrder?: number,
 ): number {
   const p = poles / 2;
@@ -81,35 +94,43 @@ export function computeWindingFactor(
   const h = harmonicOrder ?? 1;
   const alpha_e = (2 * Math.PI * p) / slots; // electrical angle per slot in radians
 
-  // Determine which slots belong to phase A
-  const phaseASlots: number[] = [];
-  for (let k = 0; k < slots; k++) {
-    const angle = ((((k * alpha_e * 180) / Math.PI) % 360) + 360) % 360;
-    const sector = Math.floor(((angle + 30) % 360) / 60);
-    if (sector === 0 || sector === 3) {
-      // Phase A sectors
-      phaseASlots.push(k);
+  const toothStep = layers === 1 ? 2 : 1;
+  if (layers === 1 && slots % 2 !== 0) return 0; // 1-layer needs even slots
+
+  const coils: { re: number; im: number; angle: number }[] = [];
+  for (let t = 0; t < slots; t += toothStep) {
+    const re = Math.cos(h * t * alpha_e) - Math.cos(h * (t + 1) * alpha_e);
+    const im = Math.sin(h * t * alpha_e) - Math.sin(h * (t + 1) * alpha_e);
+    coils.push({ re, im, angle: Math.atan2(im, re) });
+  }
+  const perPhase = Math.floor(coils.length / 3);
+  if (perPhase === 0) return 0;
+
+  // Balanced phase-A allocation: pick perPhase coils nearest the phase axis
+  // (with sign from which half-plane they fall in). Fixed 60-degree sectors
+  // mis-group boundary coils, so try the axis aligned to each coil angle and
+  // keep the best-aligned (maximum-kw) allocation — the star-of-slots optimum.
+  let best = 0;
+  for (const candidate of coils) {
+    const axis = candidate.angle;
+    const scored = coils.map((c) => {
+      let d = c.angle - axis;
+      d = Math.atan2(Math.sin(d), Math.cos(d)); // wrap to (-pi, pi]
+      const sign = Math.abs(d) <= Math.PI / 2 ? 1 : -1;
+      const dist = sign === 1 ? Math.abs(d) : Math.PI - Math.abs(d);
+      return { c, sign, dist };
+    });
+    scored.sort((a, b) => a.dist - b.dist);
+    let re = 0;
+    let im = 0;
+    for (let i = 0; i < perPhase; i++) {
+      const s = scored[i];
+      if (!s) break;
+      re += s.sign * s.c.re;
+      im += s.sign * s.c.im;
     }
+    best = Math.max(best, Math.hypot(re, im) / (2 * perPhase));
   }
 
-  if (phaseASlots.length === 0) return 0;
-
-  // Phasor summation — negative-direction slots get negated phasors
-  let realSum = 0;
-  let imagSum = 0;
-
-  for (const k of phaseASlots) {
-    const angle = ((((k * alpha_e * 180) / Math.PI) % 360) + 360) % 360;
-    const sector = Math.floor(((angle + 30) % 360) / 60);
-    // Sector 0 = A+ (positive), sector 3 = A- (negative, negate phasor)
-    const sign = sector === 3 ? -1 : 1;
-    const phasorAngle = h * k * alpha_e;
-    realSum += sign * Math.cos(phasorAngle);
-    imagSum += sign * Math.sin(phasorAngle);
-  }
-
-  const magnitude = Math.sqrt(realSum * realSum + imagSum * imagSum);
-  const kw = magnitude / phaseASlots.length;
-
-  return kw;
+  return best;
 }

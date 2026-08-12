@@ -11,6 +11,10 @@ import {
   solveContinuousOperatingPoint,
   buildPerformanceCurve,
 } from "../operating-point-solver";
+import {
+  estimateToothFluxDensity,
+  estimateYokeFluxDensity,
+} from "./step10-reluctance";
 
 export interface LossResult {
   noLoadRPM: number;
@@ -90,16 +94,21 @@ export function computeLosses(
     steelLossKe,
   } = partial;
 
+  // Same estimators the reluctance network saturates against, so the reported
+  // iron flux densities and the converged mu_r(B) always refer to one state.
   const B_tooth_T =
-    inputs.topology === "slotted" && toothWidth > 0 && stackingFactor > 0
-      ? (Bg * slotPitch) / (toothWidth * stackingFactor)
+    inputs.topology === "slotted"
+      ? estimateToothFluxDensity(Bg, slotPitch, toothWidth, stackingFactor)
       : 0;
 
-  const B_yoke_T =
-    statorYokeThickness > 0 && stackingFactor > 0 && polePairs > 0
-      ? (Bg * magnetEmbrace * Math.PI * gapMeanDiameter) /
-        (4 * polePairs * statorYokeThickness * stackingFactor)
-      : 0;
+  const B_yoke_T = estimateYokeFluxDensity(
+    Bg,
+    magnetEmbrace,
+    gapMeanDiameter,
+    polePairs,
+    statorYokeThickness,
+    stackingFactor,
+  );
 
   const Lstk = stackLength / 1000;
 

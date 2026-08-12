@@ -1,5 +1,5 @@
 import { COLORS } from "@/utils/color";
-import { createArcPath } from "./utils";
+import { createArcPath, poleCenterAngle, polar } from "./utils";
 import type { Radii } from "./utils";
 import type { TooltipData } from "./SVGTooltip";
 import type { MagnetArrangement } from "@/types/data-types";
@@ -19,21 +19,23 @@ interface Props {
 
 const PI2 = 2 * Math.PI;
 
+// Magnetization angle is relative to radial-out, in the math frame
+// (CCW positive), so +90 deg points counter-clockwise on screen.
 function halbachSegmentColor(magnetizationAngle: number): string {
   const a = ((magnetizationAngle % PI2) + PI2) % PI2;
   if (a < Math.PI / 4 || a > (7 * Math.PI) / 4) return COLORS.magnetN;
   if (a > (3 * Math.PI) / 4 && a < (5 * Math.PI) / 4) return COLORS.magnetS;
   if (a >= Math.PI / 4 && a <= (3 * Math.PI) / 4)
-    return COLORS.magnetTangentialCW;
-  return COLORS.magnetTangentialCCW;
+    return COLORS.magnetTangentialCCW;
+  return COLORS.magnetTangentialCW;
 }
 
 function directionLabel(magnetizationAngle: number): string {
   const a = ((magnetizationAngle % PI2) + PI2) % PI2;
   if (a < Math.PI / 4 || a > (7 * Math.PI) / 4) return "Radial Out";
   if (a > (3 * Math.PI) / 4 && a < (5 * Math.PI) / 4) return "Radial In";
-  if (a >= Math.PI / 4 && a <= (3 * Math.PI) / 4) return "Tangential CW";
-  return "Tangential CCW";
+  if (a >= Math.PI / 4 && a <= (3 * Math.PI) / 4) return "Tangential CCW";
+  return "Tangential CW";
 }
 
 export function Magnets({
@@ -73,7 +75,7 @@ export function Magnets({
   return (
     <g>
       {Array.from({ length: poleCount }, (_, i) => {
-        const centerAngle = i * poleSpan;
+        const centerAngle = poleCenterAngle(i, poleCount);
         const startAngle = centerAngle - arcSpan / 2;
         const endAngle = centerAngle + arcSpan / 2;
         const color = i % 2 === 0 ? COLORS.magnetN : COLORS.magnetS;
@@ -139,7 +141,7 @@ function renderHalbachMagnets(
   const arrowLen = (radii.magnetOuter - radii.magnetInner) * 0.3;
 
   for (let pole = 0; pole < poleCount; pole++) {
-    const poleStart = pole * poleSpan - poleSpan / 2;
+    const poleStart = poleCenterAngle(pole, poleCount) - poleSpan / 2;
     const isNorthPole = pole % 2 === 0;
 
     for (let seg = 0; seg < segmentsPerPole; seg++) {
@@ -199,14 +201,10 @@ function renderHalbachMagnets(
 
       // Arrow showing magnetization direction
       const segMidAngle = (segStart + segEnd) / 2;
-      // Arrow center in D3 convention (CW from top)
-      const cx = midR * Math.sin(segMidAngle);
-      const cy = -midR * Math.cos(segMidAngle);
-      // Arrow direction: magAngle is in the local pole frame,
-      // we need to rotate it to the global SVG frame
+      const [cx, cy] = polar(midR, segMidAngle);
+      // magAngle is relative to radial-out; rotate it into the global frame
       const globalMagDir = segMidAngle + magAngle;
-      const dx = arrowLen * Math.sin(globalMagDir);
-      const dy = -arrowLen * Math.cos(globalMagDir);
+      const [dx, dy] = polar(arrowLen, globalMagDir);
 
       elements.push(
         <line

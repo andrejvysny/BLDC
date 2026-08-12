@@ -35,6 +35,10 @@ export function computeRL(
   slotWidth: number,
   slotDepth: number,
   torqueConstantPhaseRms_NmPerA: number,
+  slotIsthmusHeight = 0,
+  slotWedgeHeight = 0,
+  slotWidthAtShoe = 0,
+  slotWidthAtBottom = 0,
 ): RLResult {
   // --- Mean turn length (mm) ---
   let endTurnLength: number;
@@ -87,8 +91,26 @@ export function computeRL(
   let inductanceEnd_H: number;
 
   if (inputs.topology === "slotted") {
-    // Slot leakage permeance coefficient (simple rectangular slot model)
-    const lambda_slot = slotWidth > 0 ? slotDepth / (3 * slotWidth) : 0;
+    // Slot leakage: 3-region semi-closed model (isthmus + wedge + body)
+    const Bs0 = inputs.slotOpeningWidth;
+    const bodyDepth = Math.max(
+      slotDepth - slotIsthmusHeight - slotWedgeHeight,
+      0,
+    );
+    // Body region spans shoe -> slot bottom, so average its two true endpoint
+    // widths. slotWidth is the width at the stator bore (outside the body) and
+    // is only a fallback for degenerate geometry.
+    const avgBodyWidth =
+      slotWidthAtShoe > 0 || slotWidthAtBottom > 0
+        ? (slotWidthAtShoe + slotWidthAtBottom) / 2
+        : (slotWidthAtShoe + slotWidth) / 2;
+    const lambda_isthmus = Bs0 > 0 ? slotIsthmusHeight / Bs0 : 0;
+    const lambda_wedge =
+      Bs0 + slotWidthAtShoe > 0
+        ? (2 * slotWedgeHeight) / (Bs0 + slotWidthAtShoe)
+        : 0;
+    const lambda_body = avgBodyWidth > 0 ? bodyDepth / (3 * avgBodyWidth) : 0;
+    const lambda_slot = lambda_isthmus + lambda_wedge + lambda_body;
     inductanceSlot_H =
       MU_0 *
       turnsPerTooth ** 2 *

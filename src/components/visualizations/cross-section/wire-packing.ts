@@ -1,7 +1,12 @@
 /**
  * Wire circle packing algorithm for stator slot gaps.
  * Computes hex-packed SVG (cx, cy, r) positions within a curved slot region.
+ *
+ * Angles use the shared math convention (0 = +X, CCW positive); positions are
+ * emitted through `polar()` so they land in the same frame as every other
+ * cross-section component.
  */
+import { polar } from "./utils";
 
 export interface WireCircle {
   cx: number;
@@ -81,12 +86,8 @@ export function packWiresInSlot(
       if (angle - r / rRow < startAngle - 0.01) continue;
       if (angle + r / rRow > endAngle + 0.01) continue;
 
-      circles.push({
-        cx: rRow * Math.sin(angle),
-        cy: -rRow * Math.cos(angle),
-        r,
-        layer: layerIndex,
-      });
+      const [cx, cy] = polar(rRow, angle);
+      circles.push({ cx, cy, r, layer: layerIndex });
     }
 
     row++;

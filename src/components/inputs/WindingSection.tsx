@@ -4,6 +4,7 @@ import type { InputAction } from "@/types/input-action";
 import type { AWGKey } from "@/types/data-types";
 import { AWG_TABLE } from "@/data/awg-table";
 import { SLOT_POLE_DATA } from "@/data/slot-pole-data";
+import { SLOT_POLE_SINGLE_LAYER } from "@/data/slot-pole-single-layer";
 import { SliderInput } from "./controls/SliderInput";
 import { SelectInput } from "./controls/SelectInput";
 import { SectionCard } from "./controls/SectionCard";
@@ -40,9 +41,19 @@ const TERMINATION_OPTIONS = [
   { value: "delta", label: "Delta / Δ" },
 ];
 
-function SlotPoleIndicator({ slots, poles }: { slots: number; poles: number }) {
+function SlotPoleIndicator({
+  slots,
+  poles,
+  layers,
+}: {
+  slots: number;
+  poles: number;
+  layers: number;
+}) {
   const key = `${slots}S${poles}P`;
-  const entry = SLOT_POLE_DATA[key];
+  // Same table selection as engine step05 so the chip matches computed kw
+  const table = layers === 1 ? SLOT_POLE_SINGLE_LAYER : SLOT_POLE_DATA;
+  const entry = table[key];
   const notDivisibleBy3 = slots % 3 !== 0;
 
   if (notDivisibleBy3) {
@@ -53,6 +64,18 @@ function SlotPoleIndicator({ slots, poles }: { slots: number; poles: number }) {
           aria-hidden="true"
         />
         Slots not div by 3
+      </span>
+    );
+  }
+
+  if (entry && !entry.viable) {
+    return (
+      <span className="flex items-center gap-1 text-xs text-red-400">
+        <span
+          className="inline-block w-2 h-2 rounded-full bg-red-500"
+          aria-hidden="true"
+        />
+        Not windable ({layers}-layer)
       </span>
     );
   }
@@ -145,7 +168,11 @@ export function WindingSection({
       </div>
 
       <div className="mt-1">
-        <SlotPoleIndicator slots={inputs.slotCount} poles={inputs.poleCount} />
+        <SlotPoleIndicator
+          slots={inputs.slotCount}
+          poles={inputs.poleCount}
+          layers={inputs.windingLayers}
+        />
       </div>
 
       <div className="flex items-center gap-2 mt-2">

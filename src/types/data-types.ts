@@ -13,7 +13,8 @@ export interface AWGEntry {
 
 export interface SteelGrade {
   name: string;
-  Bsat: number;
+  /** Saturation polarization Js used by the mu_r(B) knee model (T). */
+  Bsat_T: number;
   lossFactor_kh: number;
   lossFactor_ke: number;
   thickness_mm: number;

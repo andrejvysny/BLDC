@@ -42,9 +42,13 @@ function buildMetricMeta(): Record<string, MetricMetaEntry> {
       confidence: "validated",
       basis: "Reluctance circuit pole flux",
     },
+    fluxFundamentalPerPole: {
+      confidence: "validated",
+      basis: "Fundamental gap-flux per pole from Bg1",
+    },
     lambdaM_WbTurn: {
       confidence: "validated",
-      basis: "Per-phase PM flux linkage from turns, kw, and Phi_pole",
+      basis: "Per-phase PM flux linkage from turns, kw, and Phi_1",
     },
     kePhasePeak_VsPerRadMech: {
       confidence: "validated",
@@ -142,11 +146,14 @@ function buildMetricMeta(): Record<string, MetricMetaEntry> {
     },
     coggingTorque_Nm: {
       confidence: "heuristic",
-      basis: "Analytical slot-opening estimate",
+      basis:
+        "Gap co-energy modulated by (slot opening / slot pitch)^2 over the LCM cogging period",
+      note: "Single lumped calibration constant; expect ±50% vs FEA.",
     },
     demagMargin_pct: {
       confidence: "heuristic",
-      basis: "Recoil-line operating point + simplified armature reaction",
+      basis:
+        "Recoil-line operating point + 3-phase fundamental d-axis armature reaction",
     },
     fillFactorRequired: {
       confidence: "heuristic",
@@ -188,7 +195,8 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     },
   );
 
-  const { windingFactor, LCM_cogging } = computeWindingFactor(effectiveInputs);
+  const { windingFactor, LCM_cogging, windingFactorWarning } =
+    computeWindingFactor(effectiveInputs);
 
   const reluctance = computeReluctanceCircuit(effectiveInputs, {
     magnetThickness: effectiveInputs.magnetThickness,
@@ -200,6 +208,7 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     polePairs: geo.polePairs,
     Br_temp,
     toothWidth: geo.toothWidth,
+    slotPitch: geo.slotPitch,
     slotDepth: geo.slotDepth,
     statorYokeThickness: geo.statorYokeThickness,
     rotorBackIronThickness: geo.rotorBackIronThickness,
@@ -209,16 +218,29 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
   });
 
   const fluxPerPole = reluctance.Phi_pole;
+  // Bg = Phi/A_gap is the AVERAGE flux density over a full pole pitch (the
+  // same convention B_tooth/B_yoke sizing uses). The physical flat-top
+  // amplitude under the magnet arc is Bg/embrace, and the Fourier fundamental
+  // of that rectangular wave is (4/pi)*(Bg/e)*sin(e*pi/2).
   const Bg = reluctance.A_gap > 0 ? reluctance.Phi_pole / reluctance.A_gap : 0;
+  const embrace = Math.max(effectiveInputs.magnetEmbrace, 0.05);
   const Bg1 =
-    (4 / Math.PI) *
-    Bg *
-    Math.sin((effectiveInputs.magnetEmbrace * Math.PI) / 2);
+    (4 / Math.PI) * (Bg / embrace) * Math.sin((embrace * Math.PI) / 2);
+
+  // Peak fundamental gap flux per pole: Phi_1 = (2/pi) * Bg1 * tau_p * Lstk.
+  // This is the flux the sinusoidal Ke/Kv algebra links (lambda_m = N*kw*Phi_1);
+  // fluxPerPole (average) stays the basis for iron sizing and reluctance display.
+  const polePitch_m =
+    effectiveInputs.poleCount > 0
+      ? (Math.PI * (geo.gapMeanDiameter / 1000)) / effectiveInputs.poleCount
+      : 0;
+  const fluxFundamentalPerPole =
+    (2 / Math.PI) * Bg1 * polePitch_m * (effectiveInputs.stackLength / 1000);
 
   const turns = computeTurns(
     effectiveInputs,
     geo.polePairs,
-    fluxPerPole,
+    fluxFundamentalPerPole,
     windingFactor,
   );
 
@@ -247,6 +269,10 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     geo.slotWidth,
     geo.slotDepth,
     constants.torqueConstantPhaseRms_NmPerA,
+    geo.slotIsthmusHeight,
+    geo.slotWedgeHeight,
+    geo.slotWidthAtShoe,
+    geo.slotWidthAtBottom,
   );
 
   const opPoint = computeOperatingPoint({
@@ -296,7 +322,9 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
   });
 
   const { demagMargin } = computeDemagRisk({
+    windingFactor,
     turnsPerPhase: turns.turnsPerPhase,
+    polePairs: geo.polePairs,
     maxIqPeak_A: losses.maxIqPeak_A,
     effectiveAirGap,
     magnetThickness: effectiveInputs.magnetThickness,
@@ -310,6 +338,7 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     slotOpeningWidth: effectiveInputs.slotOpeningWidth,
     slotPitch: geo.slotPitch,
     gapMeanDiameter: geo.gapMeanDiameter,
+    effectiveAirGap,
     stackLength: effectiveInputs.stackLength,
     slotCount: effectiveInputs.slotCount,
     poleCount: effectiveInputs.poleCount,
@@ -359,6 +388,7 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     fillFactorRequired: wire.fillFactorRequired,
     demagMargin_pct: demagMargin,
     operatingTemp: effectiveInputs.operatingTemp,
+    estimatedWindingTemp_C: thermal.estimatedWindingTemp,
     magnetGrade: effectiveInputs.magnetGrade,
     kvLlRpmPerV: activeKvLlRpmPerV,
     targetKv: effectiveInputs.targetKv,
@@ -374,6 +404,10 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
 
   if (turns.turnsWarning) {
     warnings.push({ level: "warning", message: turns.turnsWarning });
+  }
+
+  if (windingFactorWarning) {
+    warnings.push({ level: "info", message: windingFactorWarning });
   }
 
   return {
@@ -397,12 +431,21 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     magnetOuterDiameter: geo.magnetOuterDiameter,
     magnetInnerDiameter: geo.magnetInnerDiameter,
     stackingFactor: geo.stackingFactor,
+    slotIsthmusHeight: geo.slotIsthmusHeight,
+    slotIsthmusHeightAuto: geo.slotIsthmusHeightAuto,
+    slotWedgeHeight: geo.slotWedgeHeight,
+    slotWedgeHeightAuto: geo.slotWedgeHeightAuto,
+    slotOpeningWidth: geo.slotOpeningWidth,
+    slotBottomFilletRadius: geo.slotBottomFilletRadius,
+    slotWidthAtShoe: geo.slotWidthAtShoe,
+    slotWidthAtBottom: geo.slotWidthAtBottom,
     Br_temp,
     Hci_temp,
     carterCoefficient,
     Bg,
     Bg1,
     fluxPerPole,
+    fluxFundamentalPerPole,
     windingFactor,
     LCM_cogging,
     polePairs: geo.polePairs,

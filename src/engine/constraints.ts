@@ -45,9 +45,38 @@ export function computeConstraints(inputs: MotorInputs): InputConstraints {
       2 * (bellThickness + magnetThickness + airGap + gapForSlotless + 2),
   );
 
-  // Geometry override maxes
-  const slotDepthMax = Math.max(1, availableForStator * 0.7);
   const toothWidthMax = Math.max(0.5, slotPitchEst * 0.9);
+
+  // Geometry override maxes
+  // Radial-chain heuristic (rough estimate — space left for stator radially).
+  const slotDepthRadialBound = Math.max(1, availableForStator * 0.7);
+  // Mirrors step02-geometry.ts's cylindrical tooth-meeting cap: the radius at
+  // which adjacent teeth would meet (slot width -> 0), with a 20% margin for
+  // minimum slot width. Reuses the same rough bore-radius estimate this file
+  // already computes for slotPitchEst above — the real physics (Bg_est,
+  // steel grade) that drives the engine's auto tooth width isn't available
+  // at this layer. toothWidthMax (0.9 of pitch) is a deliberately generous
+  // *slider ceiling*, not the expected tooth width — using it here would
+  // collapse this cap toward zero on small motors, so the tooth-width
+  // estimate reuses the file's existing 0.7 radial-heuristic constant
+  // instead, which tracks the engine's typical auto-sized tooth reasonably.
+  const slotPitchAngleEst =
+    inputs.slotCount > 0 ? (2 * Math.PI) / inputs.slotCount : 0;
+  const rBoreEst =
+    (motorOD - 2 * (bellThickness + 2 + magnetThickness + airGap)) / 2;
+  const toothWidthEst = slotPitchEst * 0.7;
+  const rTeethMeetEst =
+    slotPitchAngleEst > 0 ? toothWidthEst / slotPitchAngleEst : 0;
+  const slotDepthCylindricalCap = Math.max(
+    (rBoreEst - rTeethMeetEst) * 0.8,
+    0.5,
+  );
+  // UI max must never exceed what the engine will actually allow before it
+  // silently rescales/clamps — take the tighter of the two bounds.
+  const slotDepthMax = Math.max(
+    0.5,
+    Math.min(slotDepthRadialBound, slotDepthCylindricalCap),
+  );
   const yokeMax = Math.max(0.5, availableForStator * 0.5);
 
   return {
@@ -86,5 +115,23 @@ export function computeConstraints(inputs: MotorInputs): InputConstraints {
     },
     statorYokeOverride: { min: 0.5, max: Math.max(0.5, yokeMax), step: 0.1 },
     rotorYokeOverride: { min: 0.5, max: Math.max(0.5, yokeMax), step: 0.1 },
+    // Factors sum to 0.6 (not 0.7) — matches the engine's Hs0+Hs1 safety
+    // rescale in step02-geometry.ts (shoe capped at 60% of slot depth), so
+    // the slider maxima can never trigger that silent rescale.
+    slotIsthmusHeightOverride: {
+      min: 0.2,
+      max: Math.max(0.2, slotDepthMax * 0.25),
+      step: 0.1,
+    },
+    slotWedgeHeightOverride: {
+      min: 0.3,
+      max: Math.max(0.3, slotDepthMax * 0.35),
+      step: 0.1,
+    },
+    slotBottomFilletRadius: {
+      min: 0.1,
+      max: Math.max(0.1, slotPitchEst * 0.4),
+      step: 0.1,
+    },
   };
 }

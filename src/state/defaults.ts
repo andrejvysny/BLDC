@@ -1,19 +1,21 @@
 import type { MotorInputs } from "@/types";
 
+// Mirrors the small_drone (2205) preset — a verified-feasible design so the
+// app never boots with error-level warnings.
 export const DEFAULT_INPUTS: MotorInputs = {
   topology: "slotted",
-  motorOD: 28.2,
-  targetKv: 1700,
+  motorOD: 27.9,
+  targetKv: 2300,
   slotCount: 12,
   poleCount: 14,
-  supplyVoltage: 22.2,
-  magnetGrade: "N52SH",
-  magnetThickness: 2.5,
+  supplyVoltage: 14.8,
+  magnetGrade: "N52",
+  magnetThickness: 2.0,
   magnetEmbrace: 0.85,
   airGap: 0.5,
   stackLength: 7,
   bellThickness: 1.5,
-  wireGauge: "AWG24",
+  wireGauge: "AWG28",
   wireOverrideEnabled: false,
   wireDiameterOverride: 0.5,
   windingLayers: 1,
@@ -21,7 +23,7 @@ export const DEFAULT_INPUTS: MotorInputs = {
   steelGrade: "M19_035",
   slotOpeningWidth: 2.0,
   windingThickness: 2.0,
-  currentDensity: 15,
+  currentDensity: 10,
   ambientTemp: 25,
   operatingTemp: 80,
   statorCenterBoreOD: null,
@@ -32,4 +34,7 @@ export const DEFAULT_INPUTS: MotorInputs = {
   magnetArrangement: "conventional",
   halbachSegmentsPerPole: 4,
   rotorBackIronMode: "auto",
+  slotIsthmusHeightOverride: null,
+  slotWedgeHeightOverride: null,
+  slotBottomFilletRadius: 0.5,
 };

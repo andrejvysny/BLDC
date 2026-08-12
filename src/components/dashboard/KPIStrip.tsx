@@ -70,6 +70,8 @@ export function KPIStrip({ inputs, derived }: KPIStripProps) {
   const warningCount = derived.warnings.filter(
     (w) => w.level !== "info",
   ).length;
+  // Slotless motors have no slots to fill — the fill factor is meaningless
+  const isSlotless = inputs.topology === "slotless";
 
   return (
     <section className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6">
@@ -99,12 +101,18 @@ export function KPIStrip({ inputs, derived }: KPIStripProps) {
       />
       <StatCard
         label="Fill Factor"
-        value={`${fmt(derived.fillFactorRequired * 100, 1)}%`}
-        detail={
-          derived.slotFillOK ? "Within current limit" : "Exceeds fill limit"
+        value={
+          isSlotless ? "n/a" : `${fmt(derived.fillFactorRequired * 100, 1)}%`
         }
-        tone={fillTone}
-        pulse={!derived.slotFillOK}
+        detail={
+          isSlotless
+            ? "slotless — no slot fill"
+            : derived.slotFillOK
+              ? "Within current limit"
+              : "Exceeds fill limit"
+        }
+        tone={isSlotless ? "default" : fillTone}
+        pulse={!isSlotless && !derived.slotFillOK}
       />
       <StatCard
         label="Demag Margin"

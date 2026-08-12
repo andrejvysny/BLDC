@@ -40,17 +40,34 @@ export function StatorSection({
         }
       />
       {inputs.topology === "slotted" && (
-        <SliderInput
-          label="Slot Opening Width"
-          unit="mm"
-          value={inputs.slotOpeningWidth}
-          min={constraints.slotOpeningWidth.min}
-          max={constraints.slotOpeningWidth.max}
-          step={constraints.slotOpeningWidth.step}
-          onChange={(value) =>
-            dispatch({ type: "SET_FIELD", field: "slotOpeningWidth", value })
-          }
-        />
+        <>
+          <SliderInput
+            label="Slot Opening Width"
+            unit="mm"
+            value={inputs.slotOpeningWidth}
+            min={constraints.slotOpeningWidth.min}
+            max={constraints.slotOpeningWidth.max}
+            step={constraints.slotOpeningWidth.step}
+            onChange={(value) =>
+              dispatch({ type: "SET_FIELD", field: "slotOpeningWidth", value })
+            }
+          />
+          <SliderInput
+            label="Slot Bottom Fillet"
+            unit="mm"
+            value={inputs.slotBottomFilletRadius}
+            min={constraints.slotBottomFilletRadius.min}
+            max={constraints.slotBottomFilletRadius.max}
+            step={constraints.slotBottomFilletRadius.step}
+            onChange={(value) =>
+              dispatch({
+                type: "SET_FIELD",
+                field: "slotBottomFilletRadius",
+                value,
+              })
+            }
+          />
+        </>
       )}
       {inputs.topology === "slotless" && (
         <SliderInput

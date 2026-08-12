@@ -15,6 +15,7 @@ import {
   VIEWBOX_H,
 } from "@/data/guide-graph-definition";
 import { useDiagramLayout } from "@/components/visualizations/shared/diagram-layout";
+import { formatTorqueNm } from "@/utils/format-number";
 import { DependencyGraphNode } from "./DependencyGraphNode";
 import { DependencyGraphEdge } from "./DependencyGraphEdge";
 
@@ -38,7 +39,7 @@ function getDerivedValue(
 function formatMetricValue(metricKey: string, value: number): string {
   const fmt: Record<string, (v: number) => string> = {
     efficiency_pct: (v) => `${v.toFixed(1)}%`,
-    maxTorque_Nm: (v) => `${v.toFixed(2)} Nm`,
+    maxTorque_Nm: (v) => formatTorqueNm(v),
     peakPower_W: (v) => `${v.toFixed(0)} W`,
     kvLlRpmPerV: (v) => `${v.toFixed(0)} rpm/V`,
     Km: (v) => `${v.toFixed(3)}`,
@@ -48,13 +49,13 @@ function formatMetricValue(metricKey: string, value: number): string {
       return `${(v * 1000).toFixed(2)} mH`;
     },
     fillFactorRequired: (v) => `${(v * 100).toFixed(1)}%`,
-    coggingTorque_Nm: (v) => `${(v * 1000).toFixed(2)} mNm`,
+    coggingTorque_Nm: (v) => formatTorqueNm(v),
     demagMargin_pct: (v) => `${v.toFixed(1)}%`,
     copperLoss_W: (v) => `${v.toFixed(1)} W`,
     ironLoss_W: (v) => `${v.toFixed(1)} W`,
     tempRise_C: (v) => `${v.toFixed(1)} °C`,
     noLoadRPM: (v) => `${v.toFixed(0)} rpm`,
-    operatingPointTorque_Nm: (v) => `${v.toFixed(2)} Nm`,
+    operatingPointTorque_Nm: (v) => formatTorqueNm(v),
   };
   return fmt[metricKey]?.(value) ?? value.toFixed(2);
 }

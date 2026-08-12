@@ -39,4 +39,7 @@ export interface MotorInputs {
   magnetArrangement: MagnetArrangement;
   halbachSegmentsPerPole: number;
   rotorBackIronMode: RotorBackIronMode;
+  slotIsthmusHeightOverride: number | null;
+  slotWedgeHeightOverride: number | null;
+  slotBottomFilletRadius: number;
 }
