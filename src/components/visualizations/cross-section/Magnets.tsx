@@ -7,6 +7,8 @@ import type { MagnetArrangement } from "@/types/data-types";
 interface Props {
   radii: Radii;
   poleCount: number;
+  /** Which radial side faces the air gap (drives polarity arrows) */
+  rotorConfig?: "outrunner" | "inrunner";
   embrace: number;
   magnetGrade: string;
   magnetThickness: number;
@@ -41,6 +43,7 @@ function directionLabel(magnetizationAngle: number): string {
 export function Magnets({
   radii,
   poleCount,
+  rotorConfig = "outrunner",
   embrace,
   magnetGrade,
   magnetThickness,
@@ -72,6 +75,16 @@ export function Magnets({
 
   // Conventional rendering
   const arcSpan = embrace * poleSpan;
+  const ringMidR = (radii.magnetInner + radii.magnetOuter) / 2;
+  const ringThick = radii.magnetOuter - radii.magnetInner;
+  // N pole: flux exits toward the air gap (inward for outrunners, outward
+  // for inrunners); S pole: flux enters from the gap.
+  const gapDir = rotorConfig === "inrunner" ? 1 : -1;
+  const labelSize = Math.max(
+    Math.min(ringThick * 0.52, arcSpan * ringMidR * 0.28, 13),
+    5,
+  );
+  const showMarks = ringThick > 9 && arcSpan * ringMidR > 16;
   return (
     <g>
       {Array.from({ length: poleCount }, (_, i) => {
@@ -119,6 +132,62 @@ export function Magnets({
           />
         );
       })}
+      {/* Polarity marks: N/S letter + magnetization arrow toward/away
+          from the air gap */}
+      {showMarks &&
+        Array.from({ length: poleCount }, (_, i) => {
+          const centerAngle = poleCenterAngle(i, poleCount);
+          const isN = i % 2 === 0;
+          const [lx, ly] = polar(ringMidR, centerAngle);
+          // Arrow: short radial segment at the pole edge region
+          const aBase = ringMidR - gapDir * (isN ? 1 : -1) * ringThick * 0.26;
+          const aTip = ringMidR + gapDir * (isN ? 1 : -1) * ringThick * 0.26;
+          const off = arcSpan * 0.28;
+          const [ax0, ay0] = polar(aBase, centerAngle + off);
+          const [ax1, ay1] = polar(aTip, centerAngle + off);
+          const dx = ax1 - ax0;
+          const dy = ay1 - ay0;
+          const len = Math.hypot(dx, dy) || 1;
+          const ux = dx / len;
+          const uy = dy / len;
+          const px = -uy;
+          const py = ux;
+          const hw = Math.max(labelSize * 0.22, 1.6);
+          const bx = ax1 - ux * hw * 1.7;
+          const by = ay1 - uy * hw * 1.7;
+          return (
+            <g key={`pol-${i}`} pointerEvents="none">
+              <text
+                x={lx}
+                y={ly}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="#f8fafc"
+                fontSize={labelSize}
+                fontWeight={700}
+                stroke="#0f172a"
+                strokeWidth={labelSize * 0.12}
+                paintOrder="stroke"
+              >
+                {isN ? "N" : "S"}
+              </text>
+              <line
+                x1={ax0}
+                y1={ay0}
+                x2={bx}
+                y2={by}
+                stroke="#f8fafc"
+                strokeWidth={Math.max(labelSize * 0.12, 0.9)}
+                opacity={0.85}
+              />
+              <polygon
+                points={`${ax1},${ay1} ${bx + px * hw},${by + py * hw} ${bx - px * hw},${by - py * hw}`}
+                fill="#f8fafc"
+                opacity={0.85}
+              />
+            </g>
+          );
+        })}
     </g>
   );
 }

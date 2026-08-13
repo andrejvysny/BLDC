@@ -399,10 +399,16 @@ describe("Slot-leakage inductance uses the true body widths", () => {
 
   it("stays finite and positive across presets", () => {
     for (const preset of Object.values(PRESETS)) {
-      const result = computeAll(presetToInputs(preset));
+      const inputs = presetToInputs(preset);
+      const result = computeAll(inputs);
       expect(Number.isFinite(result.phaseInductance_H)).toBe(true);
       expect(result.phaseInductance_H).toBeGreaterThan(0);
-      expect(result.inductanceSlot_H).toBeGreaterThan(0);
+      if (inputs.topology === "slotted") {
+        expect(result.inductanceSlot_H).toBeGreaterThan(0);
+      } else {
+        // Air-gap windings have no slots: slot-leakage term must vanish
+        expect(result.inductanceSlot_H).toBe(0);
+      }
     }
   });
 });

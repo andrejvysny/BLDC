@@ -306,8 +306,14 @@ describe("2D Geometry - all presets produce valid geometry", () => {
       const derived = computeAll(inputs);
       const geometry = computeMotorGeometry2D(inputs, derived);
 
-      expect(geometry.statorSlots.length).toBeGreaterThan(0);
-      expect(geometry.toothProfiles.length).toBeGreaterThan(0);
+      if (inputs.topology === "slotted") {
+        expect(geometry.statorSlots.length).toBeGreaterThan(0);
+        expect(geometry.toothProfiles.length).toBeGreaterThan(0);
+      } else {
+        // Slotless: air-gap winding, no slot or tooth contours
+        expect(geometry.statorSlots.length).toBe(0);
+        expect(geometry.toothProfiles.length).toBe(0);
+      }
       expect(geometry.magnetProfiles.length).toBeGreaterThan(0);
       expect(geometry.statorBoreRadius).toBeGreaterThan(0);
       expect(geometry.motorOuterRadius).toBeGreaterThan(0);

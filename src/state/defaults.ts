@@ -4,6 +4,7 @@ import type { MotorInputs } from "@/types";
 // app never boots with error-level warnings.
 export const DEFAULT_INPUTS: MotorInputs = {
   topology: "slotted",
+  rotorConfig: "outrunner",
   motorOD: 27.9,
   targetKv: 2300,
   slotCount: 12,
@@ -37,4 +38,5 @@ export const DEFAULT_INPUTS: MotorInputs = {
   slotIsthmusHeightOverride: null,
   slotWedgeHeightOverride: null,
   slotBottomFilletRadius: 0.5,
+  rotorODOverride: null,
 };

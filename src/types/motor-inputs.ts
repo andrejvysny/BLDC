@@ -7,8 +7,12 @@ import type {
   RotorBackIronMode,
 } from "./data-types";
 
+export type RotorConfig = "outrunner" | "inrunner";
+
 export interface MotorInputs {
   topology: "slotted" | "slotless";
+  /** Rotor position: outrunner (rotor outside stator) or inrunner (rotor inside). */
+  rotorConfig: RotorConfig;
   motorOD: number;
   targetKv: number;
   slotCount: number;
@@ -42,4 +46,10 @@ export interface MotorInputs {
   slotIsthmusHeightOverride: number | null;
   slotWedgeHeightOverride: number | null;
   slotBottomFilletRadius: number;
+  /**
+   * Inrunner only: rotor outer diameter (magnet surface) override in mm.
+   * null = auto from pole-count-aware split ratio. Ignored for outrunners
+   * and for slotless inrunners (rotor size derives from the yoke chain).
+   */
+  rotorODOverride: number | null;
 }

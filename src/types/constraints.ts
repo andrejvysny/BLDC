@@ -27,4 +27,5 @@ export interface InputConstraints {
   slotIsthmusHeightOverride: ConstraintRange;
   slotWedgeHeightOverride: ConstraintRange;
   slotBottomFilletRadius: ConstraintRange;
+  rotorODOverride: ConstraintRange;
 }

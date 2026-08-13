@@ -31,6 +31,7 @@ const NULLABLE_NUMERIC_FIELDS = [
   "rotorYokeOverride",
   "slotIsthmusHeightOverride",
   "slotWedgeHeightOverride",
+  "rotorODOverride",
 ] as const satisfies readonly (keyof MotorInputs & keyof InputConstraints)[];
 
 /**

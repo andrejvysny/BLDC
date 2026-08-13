@@ -66,6 +66,7 @@ export function MagnetSection({
       <SliderInput
         label="Magnet Thickness"
         unit="mm"
+        hint="thicker = more flux, diminishing"
         value={inputs.magnetThickness}
         min={constraints.magnetThickness.min}
         max={constraints.magnetThickness.max}
@@ -77,6 +78,7 @@ export function MagnetSection({
       {!isHalbach && (
         <SliderInput
           label="Magnet Embrace"
+        hint="pole arc coverage"
           unit=""
           value={inputs.magnetEmbrace}
           min={constraints.magnetEmbrace.min}

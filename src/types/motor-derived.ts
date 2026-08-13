@@ -99,7 +99,17 @@ export interface OperatingPointSolverContext {
 
 export interface MotorDerived {
   // Geometry (mm)
+  /** Rotor configuration this result was computed for. */
+  rotorConfig: "outrunner" | "inrunner";
   statorOuterDiameter: number;
+  /** Gap-side stator diameter (tooth tips / winding surface). */
+  statorBoreDiameter: number;
+  /** Inrunner: shaft diameter. 0 for outrunners. */
+  shaftDiameter: number;
+  /** Mean diameter of the rotor back-iron ring (config-aware). */
+  rotorYokeMeanDiameter: number;
+  /** Outermost rotating diameter: outrunner = motorOD, inrunner = magnet OD. */
+  rotorODActual: number;
   statorCenterBoreOD: number;
   statorCenterBoreODAuto: number;
   gapMeanDiameter: number;
