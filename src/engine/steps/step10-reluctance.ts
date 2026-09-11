@@ -102,7 +102,8 @@ export function computeReluctanceCircuit(
     statorYokeThickness: number;
     rotorBackIronThickness: number;
     statorOuterDiameter: number;
-    magnetOuterDiameter: number;
+    /** Mean diameter of the rotor back-iron ring (config-aware, from step02). */
+    rotorYokeMeanDiameter: number;
     K_halbach: number;
   },
 ): ReluctanceResult {
@@ -139,7 +140,7 @@ export function computeReluctanceCircuit(
   const h_sy_m = partial.statorYokeThickness / 1000;
   const h_ry_m = partial.rotorBackIronThickness / 1000;
   const D_sy_mean = partial.statorOuterDiameter / 1000 - h_sy_m;
-  const D_ry_mean = partial.magnetOuterDiameter / 1000 + h_ry_m;
+  const D_ry_mean = partial.rotorYokeMeanDiameter / 1000;
 
   const yokeStatorGeometry =
     h_sy_m > 0 && Lstk > 0 && partial.polePairs > 0

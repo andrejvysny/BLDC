@@ -18,8 +18,8 @@ interface HeaderProps {
   inputs: MotorInputs;
   derived: MotorDerived;
   dispatch: Dispatch<InputAction>;
-  activeTab: "simulator" | "guide";
-  onTabChange: (tab: "simulator" | "guide") => void;
+  activeTab: "learn" | "simulator" | "guide";
+  onTabChange: (tab: "learn" | "simulator" | "guide") => void;
 }
 
 interface ChangeEntry {
@@ -153,6 +153,18 @@ export function Header({
         <div className="flex items-center rounded-full bg-slate-900/70 p-0.5 border border-slate-700">
           <button
             type="button"
+            onClick={() => onTabChange("learn")}
+            className={`px-4 py-1 text-xs font-medium rounded-full transition-colors focus:outline-none focus:ring-1 focus:ring-blue-500 ${
+              activeTab === "learn"
+                ? "bg-blue-600 text-white"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+            aria-pressed={activeTab === "learn"}
+          >
+            Learn
+          </button>
+          <button
+            type="button"
             onClick={() => onTabChange("simulator")}
             className={`px-4 py-1 text-xs font-medium rounded-full transition-colors focus:outline-none focus:ring-1 focus:ring-blue-500 ${
               activeTab === "simulator"
@@ -161,7 +173,7 @@ export function Header({
             }`}
             aria-pressed={activeTab === "simulator"}
           >
-            Simulator
+            Design
           </button>
           <button
             type="button"

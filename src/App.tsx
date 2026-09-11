@@ -13,12 +13,16 @@ import type { InputConstraints } from "@/types";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { DesignGuideView } from "@/components/guide/DesignGuideView";
+import { LearnView } from "@/components/learn/LearnView";
+import { AnimationLab } from "@/components/animations/AnimationLab";
 
 import { GeometryModule } from "@/components/dashboard/GeometryModule";
 import { PerformanceModule } from "@/components/dashboard/PerformanceModule";
 import { DiagnosticsModule } from "@/components/dashboard/DiagnosticsModule";
 import { KPIStrip } from "@/components/dashboard/KPIStrip";
 import { WarningBanner } from "@/components/results/WarningBanner";
+
+type Tab = "learn" | "simulator" | "guide";
 
 interface SimulatorViewProps {
   inputs: MotorInputs;
@@ -55,6 +59,20 @@ function SimulatorView({
         dispatch={dispatch}
         rotorAngle={rotorAngle}
       />
+
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 shadow-lg">
+        <div className="border-b border-slate-800 pb-3 mb-4">
+          <h2 className="text-base font-semibold text-slate-100">
+            Animation Lab
+          </h2>
+          <p className="mt-1 text-sm text-slate-400">
+            Watch this exact design run: six-step commutation, the rotating
+            stator field, conductor forces and live waveforms.
+          </p>
+        </div>
+        <AnimationLab inputs={inputs} derived={derived} />
+      </section>
+
       <PerformanceModule
         inputs={inputs}
         derived={derived}
@@ -88,9 +106,7 @@ export default function App() {
   const constraints = useMemo(() => computeConstraints(inputs), [inputs]);
   const [rotorAngle, setRotorAngle] = useState(0);
   const [operatingSpeedFraction, setOperatingSpeedFraction] = useState(0.75);
-  const [activeTab, setActiveTab] = useState<"simulator" | "guide">(
-    "simulator",
-  );
+  const [activeTab, setActiveTab] = useState<Tab>("learn");
 
   const operatingPointLosses = useMemo(
     () => computeLossesAt(derived, operatingSpeedFraction),
@@ -108,7 +124,15 @@ export default function App() {
       />
 
       <main className="flex-1 overflow-y-auto">
-        {activeTab === "simulator" ? (
+        {activeTab === "learn" ? (
+          <LearnView
+            inputs={inputs}
+            derived={derived}
+            constraints={constraints}
+            dispatch={dispatch}
+            onGoToDesign={() => setActiveTab("simulator")}
+          />
+        ) : activeTab === "simulator" ? (
           <SimulatorView
             inputs={inputs}
             derived={derived}

@@ -73,11 +73,14 @@ interface SlotBottomFillet {
  * P_bottom -> P_shoe and n the wall normal pointing into the slot cavity. The
  * wall line is { p : n·p = d } with d = n·P_bottom. Tangency to the wall puts
  * the fillet center at n·C = d + Rs; tangency to the bottom arc puts it at
- * |C| = R_bottom + Rs (outrunner: the slot lies radially OUTSIDE R_bottom, so
- * the center is offset outward, not inward). Decomposing C in (n, u) gives
- * C = (d + Rs)·n + t·u with t = sqrt((R_bottom + Rs)^2 - (d + Rs)^2), taking
- * the positive root because the corner sits on the +u side of the wall's foot
- * of perpendicular.
+ * |C| = R_bottom ± Rs — PLUS when the slot cavity lies radially OUTSIDE the
+ * bottom arc (outrunner: slots open outward, bottom is the innermost radius),
+ * MINUS when the cavity lies INSIDE it (inrunner: slots open inward, bottom is
+ * the outermost radius). The sign is derived from the radii ordering
+ * (|P_shoe| vs R_bottom), so one solver serves both rotor configurations.
+ * Decomposing C in (n, u) gives C = (d + Rs)·n + t·u with
+ * t = sqrt(rc^2 - (d + Rs)^2), taking the positive root because the corner
+ * sits on the +u side of the wall's foot of perpendicular.
  */
 function solveSlotBottomFillet(
   P_shoe: Point2D,
@@ -102,28 +105,37 @@ function solveSlotBottomFillet(
 
   const d = nx * P_bottom.x + ny * P_bottom.y;
   const h = d + Rs;
-  const rc = R_bottom + Rs;
+  const cavityOutsideBottom = Math.hypot(P_shoe.x, P_shoe.y) > R_bottom;
+  const rc = cavityOutsideBottom ? R_bottom + Rs : R_bottom - Rs;
+  if (!(rc > 0)) return null;
   const disc = rc * rc - h * h;
   if (!(disc > 0)) return null;
 
-  const t = Math.sqrt(disc);
-  const center = { x: h * nx + t * ux, y: h * ny + t * uy };
-  const wallTangent = { x: center.x - Rs * nx, y: center.y - Rs * ny };
+  // The corner may sit on either side of the wall's foot of perpendicular
+  // depending on rotor configuration (outrunner slots open outward, inrunner
+  // slots open inward), so try both decomposition roots and keep the one
+  // whose wall tangent point actually lands on the drawn wall segment.
+  const tMag = Math.sqrt(disc);
+  for (const t of [tMag, -tMag]) {
+    const center = { x: h * nx + t * ux, y: h * ny + t * uy };
+    const wallTangent = { x: center.x - Rs * nx, y: center.y - Rs * ny };
 
-  // Tangent point must land on the drawn wall segment, not past its ends.
-  const along =
-    (wallTangent.x - P_bottom.x) * ux + (wallTangent.y - P_bottom.y) * uy;
-  if (along <= 0 || along >= wallLength) return null;
+    // Tangent point must land on the drawn wall segment, not past its ends.
+    const along =
+      (wallTangent.x - P_bottom.x) * ux + (wallTangent.y - P_bottom.y) * uy;
+    if (along <= 0 || along >= wallLength) continue;
 
-  const centerRadius = Math.hypot(center.x, center.y);
-  if (!(centerRadius > 1e-9)) return null;
-  const k = R_bottom / centerRadius;
+    const centerRadius = Math.hypot(center.x, center.y);
+    if (!(centerRadius > 1e-9)) continue;
+    const k = R_bottom / centerRadius;
 
-  return {
-    center,
-    wallTangent,
-    bottomTangent: { x: center.x * k, y: center.y * k },
-  };
+    return {
+      center,
+      wallTangent,
+      bottomTangent: { x: center.x * k, y: center.y * k },
+    };
+  }
+  return null;
 }
 
 /** Below ~0.02mm the fillet arcs degenerate; draw sharp corners instead. */
@@ -438,14 +450,29 @@ export function computeMotorGeometry2D(
   inputs: MotorInputs,
   derived: MotorDerived,
 ): MotorGeometry2D {
-  const R_bore = derived.statorOuterDiameter / 2;
-  const R_yokeOuter = R_bore - derived.slotDepth;
-  const R_yokeInner = derived.statorCenterBoreOD / 2;
+  const inrunner = inputs.rotorConfig === "inrunner";
+
+  // Gap-side stator radius (tooth tips / winding surface)
+  const R_bore = derived.statorBoreDiameter / 2;
+  // Radius where the slots end and the yoke begins
+  const R_slotEnd = inrunner
+    ? R_bore + derived.slotDepth
+    : R_bore - derived.slotDepth;
+  const R_yokeInner = inrunner
+    ? R_slotEnd
+    : derived.statorCenterBoreOD / 2;
+  const R_statorOuter = inrunner
+    ? derived.statorOuterDiameter / 2
+    : R_bore;
   const R_magnetInner = derived.magnetInnerDiameter / 2;
   const R_magnetOuter = derived.magnetOuterDiameter / 2;
   const R_backIronOuter = derived.rotorBackIronOD / 2;
+  const R_backIronInner = inrunner
+    ? derived.shaftDiameter / 2
+    : R_magnetOuter;
   const R_bellInner = (inputs.motorOD - 2 * inputs.bellThickness) / 2;
   const R_bellOuter = inputs.motorOD / 2;
+  const R_shaft = derived.shaftDiameter / 2;
 
   const slotPitchAngle =
     inputs.slotCount > 0 ? (2 * Math.PI) / inputs.slotCount : 0;
@@ -453,12 +480,14 @@ export function computeMotorGeometry2D(
   const embrace =
     inputs.magnetArrangement === "halbach" ? 1.0 : inputs.magnetEmbrace;
 
-  // Slot profile radii
+  // Slot profile radii — isthmus/shoe/bottom step AWAY from the gap:
+  // inward for outrunners (slots open outward), outward for inrunners.
   const Hs0 = derived.slotIsthmusHeight;
   const Hs1 = derived.slotWedgeHeight;
-  const R_isthmus = R_bore - Hs0;
-  const R_shoe = R_bore - Hs0 - Hs1;
-  const R_bottom = R_yokeOuter;
+  const dir = inrunner ? 1 : -1;
+  const R_isthmus = R_bore + dir * Hs0;
+  const R_shoe = R_bore + dir * (Hs0 + Hs1);
+  const R_bottom = R_slotEnd;
   const Bs0 = derived.slotOpeningWidth;
   const Rs = derived.slotBottomFilletRadius;
 
@@ -493,7 +522,7 @@ export function computeMotorGeometry2D(
           R_bore,
           R_isthmus,
           R_shoe,
-          R_yokeOuter,
+          R_slotEnd,
           Bs0,
           derived.toothWidth,
           slotPitchAngle,
@@ -538,19 +567,21 @@ export function computeMotorGeometry2D(
   }
 
   return {
+    rotorConfig: inputs.rotorConfig,
     statorSlots,
     toothProfiles,
     statorBoreRadius: R_bore,
-    statorCenterBoreRadius: R_yokeInner,
-    yokeOuterRadius: R_yokeOuter,
-    rotorBackIronInnerRadius: R_magnetOuter,
+    statorCenterBoreRadius: inrunner ? R_shaft : R_yokeInner,
+    yokeOuterRadius: R_slotEnd,
+    rotorBackIronInnerRadius: R_backIronInner,
     rotorBackIronOuterRadius: R_backIronOuter,
     magnetInnerRadius: R_magnetInner,
     magnetProfiles,
     bellInnerRadius: R_bellInner,
     bellOuterRadius: R_bellOuter,
-    centerBoreRadius: R_yokeInner,
-    statorOuterRadius: R_bore,
+    centerBoreRadius: inrunner ? R_shaft : R_yokeInner,
+    statorOuterRadius: R_statorOuter,
     motorOuterRadius: R_bellOuter,
+    shaftRadius: R_shaft,
   };
 }

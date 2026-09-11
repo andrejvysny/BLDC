@@ -241,6 +241,45 @@ export function computeRadii(
   derived: MotorDerived,
   scale: number,
 ): Radii {
+  if (inputs.rotorConfig === "inrunner") {
+    // Inrunner: housing outside, stator yoke at the OD, teeth point inward,
+    // rotor (magnets on back-iron on shaft) in the middle.
+    const R_bore = derived.statorBoreDiameter / 2;
+    const slotted = inputs.topology === "slotted";
+    return {
+      // "Bell" doubles as the stationary housing sleeve
+      bellOuter: mmToSvg(inputs.motorOD / 2, scale),
+      bellInner: mmToSvg(
+        (inputs.motorOD - 2 * inputs.bellThickness) / 2,
+        scale,
+      ),
+      backIronOuter: mmToSvg(derived.rotorBackIronOD / 2, scale),
+      backIronInner: mmToSvg(derived.shaftDiameter / 2, scale),
+      magnetOuter: mmToSvg(derived.magnetOuterDiameter / 2, scale),
+      magnetInner: mmToSvg(derived.magnetInnerDiameter / 2, scale),
+      // Slotless: SlotlessWinding draws the band [statorBore, windingOuter];
+      // for an inrunner the winding hangs INSIDE the yoke bore.
+      statorBore: mmToSvg(
+        slotted ? R_bore : R_bore - inputs.windingThickness,
+        scale,
+      ),
+      toothTip: mmToSvg(
+        R_bore +
+          (slotted ? derived.slotIsthmusHeight + derived.slotWedgeHeight : 0),
+        scale,
+      ),
+      // Yoke ring: between the slot bottoms and the stator OD
+      statorYokeOuter: mmToSvg(derived.statorOuterDiameter / 2, scale),
+      statorYokeInner: mmToSvg(
+        slotted
+          ? R_bore + derived.slotDepth
+          : derived.statorOuterDiameter / 2 - derived.statorYokeThickness,
+        scale,
+      ),
+      windingOuter: mmToSvg(slotted ? R_bore + derived.slotDepth : R_bore, scale),
+    };
+  }
+
   return {
     bellOuter: mmToSvg(inputs.motorOD / 2, scale),
     bellInner: mmToSvg((inputs.motorOD - 2 * inputs.bellThickness) / 2, scale),

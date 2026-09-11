@@ -56,10 +56,11 @@ export function packWiresInSlot(
     const arcWidth = rRow * angularSpan;
     const isOddRow = row % 2 === 1;
 
-    // Effective width after edge margins
-    const margin = dw * 0.15;
+    // Effective width after edge margins (relaxed so a single wire column
+    // still renders in very narrow slots — common on small outrunners)
+    const margin = dw * 0.1;
     const usableWidth = arcWidth - 2 * margin;
-    if (usableWidth < dw * 0.5) {
+    if (usableWidth < dw * 0.35) {
       row++;
       continue;
     }

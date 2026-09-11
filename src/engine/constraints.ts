@@ -4,7 +4,95 @@ import type { MotorInputs, InputConstraints } from "@/types";
  * Compute dynamic slider min/max for all inputs.
  * Prevents physically impossible configurations.
  */
+import { inrunnerSplitRatioAuto } from "./steps/step02-geometry";
+
 export function computeConstraints(inputs: MotorInputs): InputConstraints {
+  if (inputs.rotorConfig === "inrunner") {
+    return computeInrunnerConstraints(inputs);
+  }
+  return computeOutrunnerConstraints(inputs);
+}
+
+function computeInrunnerConstraints(inputs: MotorInputs): InputConstraints {
+  const { motorOD, bellThickness, magnetThickness, airGap, topology } = inputs;
+
+  const statorODEst = Math.max(motorOD - 2 * bellThickness, 4);
+  const splitEst = inrunnerSplitRatioAuto(inputs.poleCount);
+  const rotorODEst = Math.max(
+    inputs.rotorODOverride ?? splitEst * statorODEst,
+    4,
+  );
+  const boreEst =
+    rotorODEst +
+    2 * airGap +
+    (topology === "slotless" ? 2 * inputs.windingThickness : 0);
+  const annulusEst = Math.max((statorODEst - boreEst) / 2, 1);
+
+  // Magnets live inside the rotor: leave >=3mm for yoke + shaft core
+  const magnetMax = Math.max(0.5, rotorODEst / 2 - 3);
+  const airGapMax = Math.max(0.2, Math.min(rotorODEst * 0.1, 2));
+  const windingMax = Math.max(0.5, annulusEst * 0.5);
+
+  const slotPitchEst =
+    inputs.slotCount > 0 ? (Math.PI * boreEst) / inputs.slotCount : 1;
+  const slotOpeningMax = Math.max(0.5, slotPitchEst * 0.8);
+  // Engine caps tooth width at 75% of bore pitch (teeth crowd at the bore)
+  const toothWidthMax = Math.max(0.5, slotPitchEst * 0.75);
+
+  // Slots + yoke partition the stator annulus; keep >=1mm yoke
+  const slotDepthMax = Math.max(0.5, annulusEst - 1);
+  const yokeMax = Math.max(0.5, annulusEst - 0.5);
+  const rotorYokeMax = Math.max(
+    0.5,
+    rotorODEst / 2 - magnetThickness - 1,
+  );
+
+  const rotorODMin = Math.max(4, 2 * magnetThickness + 3);
+  const rotorODMax = Math.max(
+    rotorODMin,
+    statorODEst - 2 * airGap - 4,
+  );
+
+  return {
+    motorOD: { min: 15, max: 100, step: 0.5 },
+    targetKv: { min: 100, max: 10000, step: 10 },
+    supplyVoltage: { min: 3.7, max: 55.5, step: 0.1 },
+    magnetThickness: { min: 0.5, max: magnetMax, step: 0.1 },
+    magnetEmbrace: { min: 0.5, max: 0.95, step: 0.01 },
+    airGap: { min: 0.2, max: airGapMax, step: 0.05 },
+    stackLength: { min: 2, max: 50, step: 0.5 },
+    bellThickness: { min: 0.5, max: 3.0, step: 0.1 },
+    slotOpeningWidth: { min: 0.5, max: slotOpeningMax, step: 0.1 },
+    windingThickness: { min: 0.5, max: windingMax, step: 0.1 },
+    currentDensity: { min: 3, max: 30, step: 0.5 },
+    ambientTemp: { min: -20, max: 50, step: 1 },
+    operatingTemp: { min: 40, max: 150, step: 5 },
+    wireDiameterOverride: { min: 0.05, max: 3.0, step: 0.01 },
+    statorCenterBoreOD: { min: 2, max: Math.max(2, rotorODEst), step: 0.1 },
+    slotDepthOverride: { min: 0.5, max: slotDepthMax, step: 0.1 },
+    toothWidthOverride: { min: 0.5, max: toothWidthMax, step: 0.1 },
+    statorYokeOverride: { min: 0.5, max: yokeMax, step: 0.1 },
+    rotorYokeOverride: { min: 0.5, max: rotorYokeMax, step: 0.1 },
+    slotIsthmusHeightOverride: {
+      min: 0.2,
+      max: Math.max(0.2, slotDepthMax * 0.25),
+      step: 0.1,
+    },
+    slotWedgeHeightOverride: {
+      min: 0.3,
+      max: Math.max(0.3, slotDepthMax * 0.35),
+      step: 0.1,
+    },
+    slotBottomFilletRadius: {
+      min: 0.1,
+      max: Math.max(0.1, slotPitchEst * 0.4),
+      step: 0.1,
+    },
+    rotorODOverride: { min: rotorODMin, max: rotorODMax, step: 0.5 },
+  };
+}
+
+function computeOutrunnerConstraints(inputs: MotorInputs): InputConstraints {
   const {
     motorOD,
     bellThickness,
@@ -133,5 +221,7 @@ export function computeConstraints(inputs: MotorInputs): InputConstraints {
       max: Math.max(0.1, slotPitchEst * 0.4),
       step: 0.1,
     },
+    // Inert for outrunners (input is ignored by the engine)
+    rotorODOverride: { min: 4, max: Math.max(4, motorOD), step: 0.5 },
   };
 }

@@ -25,14 +25,21 @@ export function DimensionLines({
   const motorR = mmToSvg(inputs.motorOD / 2, scale);
   const magnetOuterR = mmToSvg(derived.magnetOuterDiameter / 2, scale);
   const magnetInnerR = mmToSvg(derived.magnetInnerDiameter / 2, scale);
-  const statorBoreR = mmToSvg(derived.statorOuterDiameter / 2, scale);
+  const statorGapR = mmToSvg(derived.statorBoreDiameter / 2, scale);
   const fontSize = layoutSize === "compact" ? FONT_SIZE - 1 : FONT_SIZE;
   const odYOffset = layoutSize === "compact" ? 20 : 12;
+
+  // Air-gap radial extents (config-aware): outrunner has the stator inside
+  // the magnets, inrunner has the magnets inside the stator bore.
+  const gapInnerR =
+    inputs.rotorConfig === "inrunner" ? magnetOuterR : statorGapR;
+  const gapOuterR =
+    inputs.rotorConfig === "inrunner" ? statorGapR : magnetInnerR;
 
   // Motor OD: horizontal line above motor
   const odY = CY - motorR - odYOffset;
   // Air gap midpoint (right side, horizontal)
-  const agMidR = (statorBoreR + magnetInnerR) / 2;
+  const agMidR = (gapInnerR + gapOuterR) / 2;
   const agX = CX + agMidR;
   // Magnet thickness midpoint
   const magMidR = (magnetInnerR + magnetOuterR) / 2;
@@ -100,12 +107,12 @@ export function DimensionLines({
       </text>
 
       {/* Air gap callout (right side) */}
-      {statorBoreR < magnetInnerR && (
+      {gapInnerR < gapOuterR && (
         <>
           <line
-            x1={CX + statorBoreR}
+            x1={CX + gapInnerR}
             y1={CY}
-            x2={CX + magnetInnerR}
+            x2={CX + gapOuterR}
             y2={CY}
             stroke={STROKE}
             strokeWidth={0.5}

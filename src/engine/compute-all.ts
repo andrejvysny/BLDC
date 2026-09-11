@@ -213,7 +213,7 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     statorYokeThickness: geo.statorYokeThickness,
     rotorBackIronThickness: geo.rotorBackIronThickness,
     statorOuterDiameter: geo.statorOuterDiameter,
-    magnetOuterDiameter: geo.magnetOuterDiameter,
+    rotorYokeMeanDiameter: geo.rotorYokeMeanDiameter,
     K_halbach: halbach.K_halbach,
   });
 
@@ -319,6 +319,8 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
     stackLength: effectiveInputs.stackLength,
     bellThickness: effectiveInputs.bellThickness,
     rotorBackIronOD: geo.rotorBackIronOD,
+    rotorConfig: effectiveInputs.rotorConfig,
+    shaftDiameter: geo.shaftDiameter,
   });
 
   const { demagMargin } = computeDemagRisk({
@@ -368,7 +370,7 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
   const activeTermination = terminationAnalysis.active;
 
   const thermal = computeThermal(effectiveInputs, {
-    statorOuterDiameter: geo.statorOuterDiameter,
+    statorOuterDiameter: geo.statorBoreDiameter,
     stackLength: effectiveInputs.stackLength,
     motorOD: effectiveInputs.motorOD,
     totalLoss_W: activeTermination.totalLoss_W,
@@ -411,7 +413,12 @@ export function computeAll(inputs: MotorInputs): MotorDerived {
   }
 
   return {
+    rotorConfig: effectiveInputs.rotorConfig,
     statorOuterDiameter: geo.statorOuterDiameter,
+    statorBoreDiameter: geo.statorBoreDiameter,
+    shaftDiameter: geo.shaftDiameter,
+    rotorYokeMeanDiameter: geo.rotorYokeMeanDiameter,
+    rotorODActual: geo.rotorODActual,
     statorCenterBoreOD: geo.statorCenterBoreOD,
     statorCenterBoreODAuto: geo.statorCenterBoreODAuto,
     gapMeanDiameter: geo.gapMeanDiameter,

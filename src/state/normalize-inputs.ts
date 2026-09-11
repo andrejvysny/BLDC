@@ -33,6 +33,10 @@ function normalizeMagnetArrangement(value: unknown): MagnetArrangement {
   return value === "halbach" ? "halbach" : "conventional";
 }
 
+function normalizeRotorConfig(value: unknown): MotorInputs["rotorConfig"] {
+  return value === "inrunner" ? "inrunner" : "outrunner";
+}
+
 function normalizeRotorBackIronMode(value: unknown): RotorBackIronMode {
   return value === "reduced" ? "reduced" : value === "none" ? "none" : "auto";
 }
@@ -149,5 +153,7 @@ export function normalizeMotorInputs(
     slotWedgeHeightOverride: normalizeNullableNumber(
       partial.slotWedgeHeightOverride,
     ),
+    rotorConfig: normalizeRotorConfig(partial.rotorConfig),
+    rotorODOverride: normalizeNullableNumber(partial.rotorODOverride),
   };
 }

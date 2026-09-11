@@ -55,6 +55,8 @@ export interface MotorPreset {
   currentDensity: number;
   operatingTemp: number;
   topology: "slotted" | "slotless";
+  rotorConfig?: "outrunner" | "inrunner";
+  rotorODOverride?: number | null;
   windingTermination?: WindingTermination;
   magnetArrangement?: MagnetArrangement;
   halbachSegmentsPerPole?: number;

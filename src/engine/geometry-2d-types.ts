@@ -30,10 +30,17 @@ export interface Contour {
 
 /** Full 2D motor cross-section geometry in mm coordinates */
 export interface MotorGeometry2D {
+  /** Rotor configuration these contours were built for. */
+  rotorConfig: "outrunner" | "inrunner";
   statorSlots: Contour[];
   toothProfiles: Contour[];
   statorBoreRadius: number;
   statorCenterBoreRadius: number;
+  /**
+   * Radius of the slot-bottom / yoke boundary. Outrunner: yoke lies INSIDE
+   * this radius (down to the center bore). Inrunner: yoke lies OUTSIDE it
+   * (up to statorOuterRadius).
+   */
   yokeOuterRadius: number;
 
   rotorBackIronInnerRadius: number;
@@ -47,4 +54,6 @@ export interface MotorGeometry2D {
   centerBoreRadius: number;
   statorOuterRadius: number;
   motorOuterRadius: number;
+  /** Inrunner: shaft radius. 0 for outrunners. */
+  shaftRadius: number;
 }

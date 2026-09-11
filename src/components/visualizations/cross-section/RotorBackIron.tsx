@@ -7,10 +7,11 @@ interface Props {
 }
 
 export function RotorBackIron({ radii }: Props) {
-  // Full annular ring: bellInner down to backIronInner (== magnetOuter)
+  // Full annular ring between backIronInner and backIronOuter.
+  // Outrunner: magnetOuter → bell inner surface. Inrunner: shaft → magnet inner.
   const path = createArcPath(
     radii.backIronInner,
-    radii.bellInner,
+    radii.backIronOuter,
     0,
     TWO_PI,
   );
